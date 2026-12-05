@@ -29,7 +29,7 @@
 
 ---
 
-## 1. Investor Thesis: Why PocketDEX Wins Mobile DeFi
+## Why PocketDEX Wins Mobile DeFi
 
 Desktop DEX aggregators cram 40 charts, floating sidebars, and copy-pasted browser iframes onto a 6.5-inch screen. When a Solana token moves 25% in three minutes while you are away from your desk, mobile web wrappers fail on latency, touch precision, and signing ergonomics.
 
