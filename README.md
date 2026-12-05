@@ -2,7 +2,7 @@
   <img src="docs/pocketdex_logo.png" alt="PocketDEX Transparent Cyber-Lynx Mascot Logo" width="160" />
 
   <h1>PocketDEX</h1>
-  <p><strong>The Native Solana Mobile Handheld Trading Terminal &amp; Tactile Execution Engine</strong></p>
+  <p><strong>Best Gamified Retro-style Native Solana Mobile Handheld Trading Terminal &amp; Tactile Execution Engine</strong></p>
   <p>
     Built natively in Kotlin + Jetpack Compose for <strong>Solana Mobile Seeker</strong> and powered end-to-end by
     <strong>CoinGecko</strong>, <strong>GeckoTerminal</strong>, <strong>Jupiter v6</strong>, and <strong>Mobile Wallet Adapter (MWA 2.1.1)</strong>.
@@ -17,13 +17,11 @@
 
 ---
 
-## Quick Submission Links (Superteam Earn — Solana Mobile × CoinGecko Track)
+## Quick Submission Links (Solana Mobile × CoinGecko Track)
 
 | Artifact | Status / Link |
 | :--- | :--- |
-| **Installable Android APK** | [`app/build/outputs/apk/debug/app-debug.apk`](app/build/outputs/apk/debug/app-debug.apk) &bull; `[GitHub Release APK Link — Add Tag URL Before Final Submit]` |
-| **3-Minute Demo Video (Phone Capture)** | `[3-Minute Demo Video URL (YouTube / Loom / Drive) — Record on Android/Seeker Device]` |
-| **Source Repository** | `[Public GitHub Repository URL — Main Branch]` |
+| **Installable Android APK** | [`app/build/outputs/apk/debug/app-debug.apk`](app/build/outputs/apk/debug/app-debug.apk) &bull; `[GitHub Release APK Link — Add Tag URL Before Final Submit]` 
 | **Package / Application ID** | `com.aistudio.pocketdex.kzvqmr` (`minSdk 24` / `targetSdk 36`) |
 | **Build Window Declaration** | **Greenfield Hackathon Build (Dec 1 – Dec 15)** — Engineered from scratch for this track. |
 
@@ -33,11 +31,11 @@
 
 Desktop DEX aggregators cram 40 charts, floating sidebars, and copy-pasted browser iframes onto a 6.5-inch screen. When a Solana token moves 25% in three minutes while you are away from your desk, mobile web wrappers fail on latency, touch precision, and signing ergonomics.
 
-**PocketDEX** reimagines the phone itself as a purpose-built **pocket trading console**:
+**PocketDEX** reimagines the phone itself as a purpose-built  **pocket trading console to make trading fun 😊 and easily accessible to all** .:
 
 - **The Problem:** Mobile traders suffer a **4-step friction tax** (open mobile browser -> connect clunky wallet extension -> lose screen space to chrome -> approve blind swaps without Stop-Loss/Take-Profit targets or tick-level feedback).
-- **The Solution:** A **one-handed, zero-wrapper native Android terminal** where **70%+ of the viewport** is dedicated to a high-contrast TradingView-style candlestick viewport driven by live CoinGecko + GeckoTerminal feeds, paired with tactile rotary dials, haptic detents, risk-management guardrails (`SL / TP`), and single-tap hardware wallet signing via **Seeker Seed Vault / MWA**.
-- **Target User:** Active Solana mobile traders, memecoin/DePIN momentum scalpers, and Solana Seeker hardware owners who check markets 30+ times a day and execute real on-chain swaps on the move.
+- **The Solution:** A **one-handed, zero-wrapper native Android terminal** where **70%+ of the viewport** is dedicated to a high-contrast TradingView-style candlestick viewport driven by live CoinGecko + GeckoTerminal feeds, paired with A Retro-style Gamified experience, haptic detents, risk-management guardrails (`SL / TP`), and single-tap hardware wallet signing via **Seeker Seed Vault / MWA**.
+- **Target User:** Newbie traders , Active Solana mobile traders, memecoin/DePIN momentum scalpers, and Solana Seeker hardware owners who check markets 30+ times a day and execute real on-chain swaps on the move.
 - **Business Model & Unit Economics:**
   1. **Jupiter Integrator Fee Routing (Sustainable Take Rate):** Zero-markup transparent routing or configurable 5–15 bps protocol integrator fee on Mainnet swaps settled atomically inside the user-signed Jupiter v6 transaction.
   2. **Seeker & SKR Hardware Loyalty Tier:** On-chain verification of the **Seeker Genesis Token (SGT)** and **SKR** balance unlocks zero-platform-fee execution, faster sub-minute refresh cadences via proxy tiers, and priority RPC routing.
@@ -49,12 +47,14 @@ Every active Solana trader checks token prices on their phone 20–40 times per 
 - **Handing custody of private keys to opaque Telegram bots**, losing visual candlestick context and Stop-Loss / Take-Profit discipline.
 
 PocketDEX fixes the real daily pain for mobile-first Solana traders:
+- **Gamified Retro-style Experience:**
+were traders see trading as a game 🎯 , the burnout decline hence improves their winning rate.
 - **Sub-5-Second Execution Loop:** Launch straight into a 70%+ candlestick viewport, step your USD trade size (`$25` → `$2,500`), inspect live pool liquidity tiers (`HIGH` / `MEDIUM` / `LOW` powered by GeckoTerminal reserves), arm **SL / TP risk brackets**, and tap **Buy** or **Sell** for direct hardware-keyed **MWA / Seed Vault** signing.
 - **Visual Trade Accountability:** Unlike blind swap forms, PocketDEX anchors every executed trade directly onto the live candlestick chart with green `▲ BUY` and red `▼ SELL` pointers plus projected Stop-Loss and Take-Profit price lines—eliminating "where did I enter?" guesswork on mobile.
 - **Instant Portfolio Audit & Exit:** On the Portfolio tab, traders see real Token-2022/SPL holdings priced live by CoinGecko and can unwind any position back into USDC in one tap via Jupiter v6.
 
 ### Will Users Come Back Next Week? (Day-7 & Weekly Retention Loops)
-Yes—PocketDEX is engineered for **habitual weekly and daily return**, not one-time hackathon curiosity:
+Yes—PocketDEX is engineered for **Gamified habitual weekly and daily return**, not one-time hackathon curiosity:
 1. **Live Portfolio & Holding Valuation Check-Ins:** Because **Portfolio** tracks real on-chain SPL/Token-2022 balances, SOL equity, **SKR** rewards, and CoinGecko 24h changes in one clean OLED view, users return daily to monitor unrealized moves and one-tap exit into USDC.
 2. **Chart-Anchored Open Risk Brackets & Entry Memory:** Traders who enter positions via PocketDEX keep coming back to watch their plotted green/red entry pointers and SL/TP horizontal lines against live `15s`–`1d` CoinGecko/GeckoTerminal candles.
 3. **Muscle-Memory Tactile Speed:** Once a trader experiences zero-look timeframe switching via the haptic `RotaryTimeframeDial` (`15s`–`1d`) paired with `HIDE / SHOW NAV` full-viewport charting, going back to sluggish mobile web tabs feels broken.
