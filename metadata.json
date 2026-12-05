@@ -1,0 +1,6 @@
+{
+  "name": "PocketDEX",
+  "description": "USDC Solana long-tail paper-trading deck with a full-bleed retro handheld console, 3D icons, live CoinGecko and GeckoTerminal markets, liquidity slippage simulation, Audio Lab, and Solana Devnet MWA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

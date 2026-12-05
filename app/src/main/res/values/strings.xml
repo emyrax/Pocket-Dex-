@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">PocketDEX</string>
+    <string name="nav_trade">Trade</string>
+    <string name="nav_markets">Markets</string>
+    <string name="nav_portfolio">Portfolio</string>
+    <string name="nav_ranks">Ranks</string>
+    <string name="nav_audio">Audio</string>
+    <string name="deck_total_balance">TOTAL BALANCE</string>
+    <string name="deck_available">AVAILABLE</string>
+    <string name="deck_buy">Buy</string>
+    <string name="deck_sell">Sell</string>
+    <string name="deck_connect">Connect</string>
+    <string name="deck_connected">Connected</string>
+    <string name="markets_title">Markets</string>
+    <string name="markets_search_hint">Search Solana tokens…</string>
+    <string name="portfolio_title">Portfolio &amp; Positions</string>
+    <string name="ranks_title">Milestones &amp; Ranks</string>
+    <string name="audio_title">Audio &amp; Sound Lab</string>
+    <string name="wallet_title">Wallet &amp; Settings</string>
+</resources>
