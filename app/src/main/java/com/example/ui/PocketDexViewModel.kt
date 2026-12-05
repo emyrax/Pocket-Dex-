@@ -10,18 +10,24 @@ import com.example.data.solana.WalletActionOutcome
 import com.example.domain.audio.SoundCueManager
 import com.example.domain.audio.SoundCueType
 import com.example.domain.engine.SlippageCalculator
-import com.example.domain.engine.TradeExecutionResult
 import com.example.domain.engine.TradingEngine
 import com.example.domain.model.AudioConfig
 import com.example.domain.model.CandlePoint
 import com.example.domain.model.ChartTimeframe
+import com.example.domain.model.EnteredTradeMarker
 import com.example.domain.model.LeaderboardEntry
 import com.example.domain.model.LeaderboardPeriod
 import com.example.domain.model.MarketCategory
 import com.example.domain.model.Milestone
+import com.example.domain.model.OnChainTokenHolding
 import com.example.domain.model.PaperAccountSnapshot
+import com.example.domain.model.PoolTradeEntry
+import com.example.domain.model.RiskConfig
+import com.example.domain.model.SolanaCluster
+import com.example.domain.model.SwapQuotePreview
 import com.example.domain.model.SynthMode
 import com.example.domain.model.TokenPairUsdc
+import com.example.domain.model.TradeRecord
 import com.example.domain.model.TradeSide
 import com.example.domain.model.WalletState
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
@@ -34,21 +40,27 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.UUID
+import kotlin.math.pow
+import kotlin.math.roundToLong
 
 data class PocketDexUiState(
     val snapshot: PaperAccountSnapshot = PaperAccountSnapshot(),
     val walletState: WalletState = WalletState(),
     val tokens: List<TokenPairUsdc> = emptyList(),
     val categories: List<MarketCategory> = emptyList(),
-    val selectedTokenId: String = "bonk",
+    val selectedTokenId: String = "",
     val selectedTimeframe: ChartTimeframe = ChartTimeframe.T15S,
-    val selectedOrderSizeIndex: Int = 3, // $500 USDC default
+    val selectedOrderSizeIndex: Int = 1, // $100 USDC default
     val activeCandles: List<CandlePoint> = emptyList(),
-    val marketFeedSource: String = "Connecting…",
+    val activeSwapQuote: SwapQuotePreview? = null,
+    val poolLiveTrades: List<PoolTradeEntry> = emptyList(),
+    val marketFeedSource: String = "Connecting CoinGecko…",
+    val marketErrorMessage: String? = null,
     val isRefreshingMarkets: Boolean = false,
     val selectedMarketCategory: String = "All",
     val marketSearchQuery: String = "",
-    val leaderboardPeriod: LeaderboardPeriod = LeaderboardPeriod.DAILY,
+    val leaderboardPeriod: LeaderboardPeriod = LeaderboardPeriod.VOLUME,
     val feedbackBanner: String? = null
 ) {
     val activeToken: TokenPairUsdc?
@@ -56,65 +68,106 @@ data class PocketDexUiState(
 
     val selectedOrderUsdc: Double
         get() = TradingEngine.TRADE_SIZE_STEPS_USDC
-            .getOrElse(selectedOrderSizeIndex) { 500.0 }
+            .getOrElse(selectedOrderSizeIndex) { 100.0 }
 
     val marketPricesMap: Map<String, Double>
         get() = tokens.associate { it.id to it.priceUsdc }
 
+    val solPriceUsdc: Double
+        get() = tokens.firstOrNull { it.symbol.equals("SOL", ignoreCase = true) }?.priceUsdc ?: 0.0
+
     val totalPortfolioUsdc: Double
-        get() = TradingEngine.calculatePortfolioEquityUsdc(snapshot, marketPricesMap)
+        get() {
+            if (!walletState.isConnected) return 0.0
+            val solUsd = walletState.devnetSolBalance * solPriceUsdc
+            val splUsd = walletState.holdings.sumOf { it.usdcValue }
+            return walletState.usdcBalance + solUsd + splUsd
+        }
 
-    val overallPnlUsdc: Double
-        get() = TradingEngine.calculateOverallPnlUsdc(snapshot, marketPricesMap)
+    val availableUsdc: Double
+        get() = if (walletState.isConnected) walletState.usdcBalance else 0.0
 
-    val overallPnlPct: Double
-        get() = TradingEngine.calculateOverallPnlPct(snapshot, marketPricesMap)
+    val activeTokenHolding: OnChainTokenHolding?
+        get() {
+            val tok = activeToken ?: return null
+            return walletState.holdings.firstOrNull {
+                it.mintAddress.equals(tok.mintAddress, ignoreCase = true)
+            }
+        }
 
     val estimatedSlippagePct: Double
-        get() = activeToken?.let {
+        get() = activeSwapQuote?.priceImpactPct ?: activeToken?.let {
             SlippageCalculator.calculateSlippagePct(selectedOrderUsdc, it.poolLiquidityUsd)
-        } ?: 0.05
+        } ?: 0.0
+
+    val activeTokenMarkers: List<EnteredTradeMarker>
+        get() {
+            val tok = activeToken ?: return emptyList()
+            return snapshot.tradeMarkers.filter {
+                it.tokenId == tok.id || it.tokenSymbol.equals(tok.symbol, ignoreCase = true)
+            }
+        }
 
     val milestones: List<Milestone>
-        get() = TradingEngine.evaluateMilestones(snapshot, marketPricesMap)
+        get() = TradingEngine.evaluateOnChainMilestones(walletState, snapshot)
 
     val leaderboardEntries: List<LeaderboardEntry>
         get() {
-            val userWinRate = if (snapshot.totalClosedTrades > 0) {
-                (snapshot.winningClosedTrades.toDouble() / snapshot.totalClosedTrades) * 100.0
+            if (poolLiveTrades.isEmpty()) return emptyList()
+            val cluster = walletState.cluster
+            return if (leaderboardPeriod == LeaderboardPeriod.VOLUME) {
+                val grouped = poolLiveTrades.groupBy { it.traderAddress }
+                grouped.entries
+                    .map { (addr, trades) ->
+                        val totalVol = trades.sumOf { it.volumeUsd }
+                        val buys = trades.count { it.kind.equals("buy", ignoreCase = true) }
+                        val sells = trades.size - buys
+                        val buyVol = trades.filter { it.kind.equals("buy", ignoreCase = true) }.sumOf { it.volumeUsd }
+                        val sellVol = trades.filter { !it.kind.equals("buy", ignoreCase = true) }.sumOf { it.volumeUsd }
+                        val latest = trades.first()
+                        val shortAddr = if (addr.length > 10) "${addr.take(4)}…${addr.takeLast(4)}" else addr
+                        LeaderboardEntry(
+                            rank = 0,
+                            handle = shortAddr,
+                            walletFull = addr,
+                            walletShort = shortAddr,
+                            tradeCount = trades.size,
+                            netFlowUsd = buyVol - sellVol,
+                            volumeUsd = totalVol,
+                            buyCount = buys,
+                            sellCount = sells,
+                            lastTxHash = latest.txHash,
+                            lastTxExplorerUrl = latest.explorerUrl,
+                            isCurrentUser = addr == walletState.publicKeyBase58
+                        )
+                    }
+                    .sortedByDescending { it.volumeUsd }
+                    .take(25)
+                    .mapIndexed { idx, entry -> entry.copy(rank = idx + 1) }
             } else {
-                0.0
+                poolLiveTrades.take(30).mapIndexed { idx, t ->
+                    val shortAddr = if (t.traderAddress.length > 10) {
+                        "${t.traderAddress.take(4)}…${t.traderAddress.takeLast(4)}"
+                    } else {
+                        t.traderAddress
+                    }
+                    val isBuy = t.kind.equals("buy", ignoreCase = true)
+                    LeaderboardEntry(
+                        rank = idx + 1,
+                        handle = "${t.kind.uppercase()} • $shortAddr",
+                        walletFull = t.traderAddress,
+                        walletShort = shortAddr,
+                        tradeCount = 1,
+                        netFlowUsd = if (isBuy) t.volumeUsd else -t.volumeUsd,
+                        volumeUsd = t.volumeUsd,
+                        buyCount = if (isBuy) 1 else 0,
+                        sellCount = if (isBuy) 0 else 1,
+                        lastTxHash = t.txHash,
+                        lastTxExplorerUrl = SolanaDevnetManager.explorerTxUrl(t.txHash, cluster),
+                        isCurrentUser = t.traderAddress == walletState.publicKeyBase58
+                    )
+                }
             }
-            val userHandle = if (walletState.isConnected) "You (${walletState.shortAddress})" else "You (Paper Deck)"
-            val userEntry = LeaderboardEntry(
-                rank = 0,
-                handle = userHandle,
-                walletShort = walletState.shortAddress,
-                period = leaderboardPeriod,
-                returnPct = overallPnlPct,
-                netPnlUsdc = overallPnlUsdc,
-                maxDrawdownPct = snapshot.maxDrawdownPct,
-                winRatePct = userWinRate,
-                isCurrentUser = true
-            )
-            val peers = if (leaderboardPeriod == LeaderboardPeriod.DAILY) {
-                listOf(
-                    LeaderboardEntry(1, "SeekerAlpha.sol", "7xKP…9vQw", LeaderboardPeriod.DAILY, 18.42, 1842.0, 2.1, 78.0),
-                    LeaderboardEntry(2, "OrcaWhale", "4mRT…2aZn", LeaderboardPeriod.DAILY, 11.85, 1185.0, 3.4, 71.0),
-                    LeaderboardEntry(3, "DePIN_Runner", "9qLM…5bVx", LeaderboardPeriod.DAILY, 6.40, 640.0, 4.8, 64.0),
-                    LeaderboardEntry(4, "BonkSniper", "2wGH…8kYp", LeaderboardPeriod.DAILY, -1.95, -195.0, 7.2, 48.0)
-                )
-            } else {
-                listOf(
-                    LeaderboardEntry(1, "SolanaSage.sol", "3nTV…4cJm", LeaderboardPeriod.WEEKLY, 42.10, 4210.0, 4.3, 81.0),
-                    LeaderboardEntry(2, "SeekerAlpha.sol", "7xKP…9vQw", LeaderboardPeriod.WEEKLY, 29.75, 2975.0, 3.9, 76.0),
-                    LeaderboardEntry(3, "RaydiumQuant", "6pYX…1dKr", LeaderboardPeriod.WEEKLY, 14.30, 1430.0, 5.1, 67.0),
-                    LeaderboardEntry(4, "MicroCapFox", "5zNB…7hWt", LeaderboardPeriod.WEEKLY, 3.15, 315.0, 6.4, 55.0)
-                )
-            }
-            return (peers + userEntry)
-                .sortedByDescending { it.returnPct }
-                .mapIndexed { idx, entry -> entry.copy(rank = idx + 1) }
         }
 }
 
@@ -124,18 +177,22 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
     private val marketRepository = MarketRepository()
     private val solanaManager = SolanaDevnetManager()
     val soundCueManager = SoundCueManager(application)
+    private val triggeredRiskAlerts = mutableSetOf<String>()
 
     private val tokensFlow = MutableStateFlow<List<TokenPairUsdc>>(emptyList())
     private val categoriesFlow = MutableStateFlow<List<MarketCategory>>(emptyList())
-    private val selectedTokenIdFlow = MutableStateFlow("bonk")
+    private val selectedTokenIdFlow = MutableStateFlow("")
     private val selectedTimeframeFlow = MutableStateFlow(ChartTimeframe.T15S)
-    private val selectedOrderSizeIndexFlow = MutableStateFlow(3)
+    private val selectedOrderSizeIndexFlow = MutableStateFlow(1)
     private val activeCandlesFlow = MutableStateFlow<List<CandlePoint>>(emptyList())
+    private val activeSwapQuoteFlow = MutableStateFlow<SwapQuotePreview?>(null)
+    private val poolLiveTradesFlow = MutableStateFlow<List<PoolTradeEntry>>(emptyList())
     private val feedSourceFlow = MutableStateFlow("Syncing CoinGecko…")
+    private val marketErrorFlow = MutableStateFlow<String?>(null)
     private val isRefreshingFlow = MutableStateFlow(false)
     private val selectedCategoryFlow = MutableStateFlow("All")
     private val searchQueryFlow = MutableStateFlow("")
-    private val leaderboardPeriodFlow = MutableStateFlow(LeaderboardPeriod.DAILY)
+    private val leaderboardPeriodFlow = MutableStateFlow(LeaderboardPeriod.VOLUME)
     private val feedbackBannerFlow = MutableStateFlow<String?>(null)
 
     private val marketFlow = combine(
@@ -158,13 +215,23 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         FilterBundle(sizeIdx, source, refreshing, cat, query)
     }
 
+    private val liveOnChainDataFlow = combine(
+        activeSwapQuoteFlow,
+        poolLiveTradesFlow,
+        marketErrorFlow,
+        leaderboardPeriodFlow,
+        feedbackBannerFlow
+    ) { quote, trades, err, period, banner ->
+        LiveDataBundle(quote, trades, err, period, banner)
+    }
+
     val uiState: StateFlow<PocketDexUiState> = combine(
         prefsStore.accountSnapshotFlow,
         prefsStore.walletStateFlow,
         marketFlow,
         filterFlow,
-        combine(leaderboardPeriodFlow, feedbackBannerFlow) { period, banner -> period to banner }
-    ) { snapshot, wallet, market, filter, extras ->
+        liveOnChainDataFlow
+    ) { snapshot, wallet, market, filter, live ->
         soundCueManager.updateConfig(snapshot.audioConfig)
         PocketDexUiState(
             snapshot = snapshot,
@@ -175,12 +242,15 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
             selectedTimeframe = market.timeframe,
             selectedOrderSizeIndex = filter.sizeIndex,
             activeCandles = market.candles,
+            activeSwapQuote = live.quote,
+            poolLiveTrades = live.poolTrades,
             marketFeedSource = filter.feedSource,
+            marketErrorMessage = live.marketError,
             isRefreshingMarkets = filter.isRefreshing,
             selectedMarketCategory = filter.category,
             marketSearchQuery = filter.query,
-            leaderboardPeriod = extras.first,
-            feedbackBanner = extras.second
+            leaderboardPeriod = live.leaderboardPeriod,
+            feedbackBanner = live.feedbackBanner
         )
     }.stateIn(
         scope = viewModelScope,
@@ -189,27 +259,88 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
     )
 
     init {
-        refreshMarkets()
+        viewModelScope.launch {
+            val wallet = prefsStore.walletStateFlow.first()
+            val availability = solanaManager.inspectDeviceWalletAvailability(
+                getApplication(),
+                wallet.cluster
+            )
+            prefsStore.saveWalletState(wallet.copy(walletAvailabilityLabel = availability))
+            refreshMarkets()
+            if (wallet.isConnected && !wallet.publicKeyBase58.isNullOrBlank()) {
+                syncConnectedWalletPortfolio()
+            }
+        }
         startLivePollLoop()
     }
 
     private fun startLivePollLoop() {
         viewModelScope.launch {
             while (isActive) {
-                delay(25_000L)
-                refreshMarkets(silent = true)
+                delay(18_000L)
+                val state = uiState.value
+                val token = state.activeToken
+                if (token != null) {
+                    val livePrice = marketRepository.fetchLiveSpotPrice(token, state.snapshot.proxyBaseUrl)
+                    if (livePrice != null && livePrice > 0.0) {
+                        tokensFlow.value = tokensFlow.value.map {
+                            if (it.id == token.id) it.copy(priceUsdc = livePrice) else it
+                        }
+                        evaluateRiskAlerts(token.id, token.symbol, livePrice, state.snapshot.tradeMarkers)
+                    }
+                    loadCandlesAndPoolTape(token, selectedTimeframeFlow.value, state.snapshot.proxyBaseUrl)
+                    refreshJupiterQuotePreview()
+                } else {
+                    refreshMarkets(silent = true)
+                }
+                if (state.walletState.isConnected) {
+                    syncConnectedWalletPortfolio()
+                }
             }
         }
+    }
+
+    private fun evaluateRiskAlerts(
+        tokenId: String,
+        symbol: String,
+        livePrice: Double,
+        markers: List<EnteredTradeMarker>
+    ) {
+        markers.filter { it.tokenId == tokenId || it.tokenSymbol.equals(symbol, ignoreCase = true) }
+            .forEach { marker ->
+                val tp = marker.takeProfitPriceUsdc
+                val sl = marker.stopLossPriceUsdc
+                if (tp != null) {
+                    val tpHit = if (marker.side == TradeSide.BUY) livePrice >= tp else livePrice <= tp
+                    if (tpHit && triggeredRiskAlerts.add("${marker.id}:TP")) {
+                        soundCueManager.playCue(SoundCueType.WIN_FANFARE)
+                        postBanner("Take Profit reached on ${marker.tokenSymbol} (${marker.side.name})")
+                    }
+                }
+                if (sl != null) {
+                    val slHit = if (marker.side == TradeSide.BUY) livePrice <= sl else livePrice >= sl
+                    if (slHit && triggeredRiskAlerts.add("${marker.id}:SL")) {
+                        soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                        postBanner("Stop Loss triggered on ${marker.tokenSymbol} (${marker.side.name})")
+                    }
+                }
+            }
     }
 
     fun refreshMarkets(silent: Boolean = false) {
         viewModelScope.launch {
             if (!silent) isRefreshingFlow.value = true
-            val proxyUrl = prefsStore.accountSnapshotFlow.first().proxyBaseUrl
-            val feed = marketRepository.fetchMarkets(proxyUrl)
-            tokensFlow.value = feed.tokens
-            categoriesFlow.value = feed.categories
+            val snapshot = prefsStore.accountSnapshotFlow.first()
+            val proxyUrl = snapshot.proxyBaseUrl
+            val feed = marketRepository.fetchMarkets(proxyUrl, selectedCategoryFlow.value)
+            if (feed.tokens.isNotEmpty()) {
+                tokensFlow.value = feed.tokens
+            }
+            if (feed.categories.isNotEmpty()) {
+                categoriesFlow.value = feed.categories
+            }
             feedSourceFlow.value = feed.sourceLabel
+            marketErrorFlow.value = feed.errorMessage
 
             val currentToken = feed.tokens.firstOrNull { it.id == selectedTokenIdFlow.value }
                 ?: feed.tokens.firstOrNull()
@@ -217,7 +348,11 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                 if (selectedTokenIdFlow.value != currentToken.id) {
                     selectedTokenIdFlow.value = currentToken.id
                 }
-                loadCandlesFor(currentToken, selectedTimeframeFlow.value, proxyUrl)
+                loadCandlesAndPoolTape(currentToken, selectedTimeframeFlow.value, proxyUrl)
+                refreshJupiterQuotePreview()
+            }
+            if (uiState.value.walletState.isConnected) {
+                syncConnectedWalletPortfolio()
             }
             isRefreshingFlow.value = false
         }
@@ -229,7 +364,8 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         soundCueManager.playCue(SoundCueType.DIAL_TICK)
         viewModelScope.launch {
             val proxyUrl = uiState.value.snapshot.proxyBaseUrl
-            loadCandlesFor(token, selectedTimeframeFlow.value, proxyUrl)
+            loadCandlesAndPoolTape(token, selectedTimeframeFlow.value, proxyUrl)
+            refreshJupiterQuotePreview()
         }
     }
 
@@ -239,17 +375,59 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         soundCueManager.playCue(SoundCueType.DIAL_TICK)
         val token = uiState.value.activeToken ?: return
         viewModelScope.launch {
-            loadCandlesFor(token, timeframe, uiState.value.snapshot.proxyBaseUrl)
+            loadCandlesAndPoolTape(token, timeframe, uiState.value.snapshot.proxyBaseUrl)
         }
     }
 
-    private suspend fun loadCandlesFor(
+    private suspend fun loadCandlesAndPoolTape(
         token: TokenPairUsdc,
         timeframe: ChartTimeframe,
         proxyUrl: String
     ) {
-        val candles = marketRepository.fetchCandles(token, timeframe, proxyUrl)
+        val resolvedPool = if (token.poolAddress.isBlank()) {
+            marketRepository.resolveBestPoolAddress(token)
+        } else {
+            token.poolAddress
+        }
+        val effectiveToken = if (resolvedPool != token.poolAddress && resolvedPool.isNotBlank()) {
+            tokensFlow.value = tokensFlow.value.map {
+                if (it.id == token.id) it.copy(poolAddress = resolvedPool) else it
+            }
+            token.copy(poolAddress = resolvedPool)
+        } else {
+            token
+        }
+
+        val candles = marketRepository.fetchCandles(effectiveToken, timeframe, proxyUrl)
         activeCandlesFlow.value = candles
+
+        if (effectiveToken.poolAddress.isNotBlank()) {
+            val trades = marketRepository.fetchPoolLiveTrades(
+                effectiveToken.poolAddress,
+                uiState.value.walletState.cluster
+            )
+            if (trades.isNotEmpty()) {
+                poolLiveTradesFlow.value = trades
+            }
+        }
+    }
+
+    private suspend fun refreshJupiterQuotePreview() {
+        val state = uiState.value
+        val token = state.activeToken
+        if (token == null || token.mintAddress.isBlank() || state.walletState.cluster != SolanaCluster.MAINNET_BETA) {
+            activeSwapQuoteFlow.value = null
+            return
+        }
+        val atomicUsdc = (state.selectedOrderUsdc * 1_000_000.0).roundToLong().coerceAtLeast(1L).toString()
+        val quote = solanaManager.fetchJupiterSwapQuote(
+            inputMint = SolanaCluster.MAINNET_BETA.usdcMint,
+            outputMint = token.mintAddress,
+            amountAtomic = atomicUsdc,
+            outputDecimals = token.decimals,
+            slippageBps = 100
+        )
+        activeSwapQuoteFlow.value = quote
     }
 
     fun stepOrderSizeUp() {
@@ -258,6 +436,7 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         if (next != selectedOrderSizeIndexFlow.value) {
             selectedOrderSizeIndexFlow.value = next
             soundCueManager.playCue(SoundCueType.SIZE_STEP)
+            viewModelScope.launch { refreshJupiterQuotePreview() }
         } else {
             soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
         }
@@ -268,80 +447,636 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         if (next != selectedOrderSizeIndexFlow.value) {
             selectedOrderSizeIndexFlow.value = next
             soundCueManager.playCue(SoundCueType.SIZE_STEP)
+            viewModelScope.launch { refreshJupiterQuotePreview() }
         } else {
             soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
         }
     }
 
-    fun executeBuy() {
+    fun executeBuy(sender: ActivityResultSender?) {
         val state = uiState.value
-        val token = state.activeToken ?: return
+        val token = state.activeToken
+        if (token == null) {
+            postBanner("Waiting for live CoinGecko token data.")
+            return
+        }
+        val wallet = state.walletState
+        if (!wallet.isConnected) {
+            connectWallet(sender)
+            return
+        }
+        if (wallet.isReadOnly || wallet.publicKeyBase58.isNullOrBlank()) {
+            soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+            postBanner("Watch-only wallet cannot sign. Connect MWA / Seeker wallet to swap.")
+            return
+        }
+        if (sender == null) {
+            postBanner("Activity sender unavailable for MWA signing.")
+            return
+        }
+
         viewModelScope.launch {
-            when (val res = TradingEngine.executeBuy(
-                snapshot = state.snapshot,
-                token = token,
-                orderUsdc = state.selectedOrderUsdc,
-                marketPricesByTokenId = state.marketPricesMap
-            )) {
-                is TradeExecutionResult.Success -> {
-                    prefsStore.saveAccountSnapshot(res.snapshot)
-                    soundCueManager.playCue(SoundCueType.BUY_BLIP)
-                    postBanner(
-                        "Bought ${token.symbol} • Slippage ${String.format("%.2f", res.record.slippagePct)}%"
-                    )
-                }
-                is TradeExecutionResult.Rejected -> {
+            prefsStore.saveWalletState(wallet.copy(isBusy = true))
+            val cluster = wallet.cluster
+            val customRpc = state.snapshot.customRpcUrl
+
+            if (cluster == SolanaCluster.MAINNET_BETA) {
+                if (wallet.usdcBalance < state.selectedOrderUsdc) {
+                    prefsStore.saveWalletState(wallet.copy(isBusy = false))
                     soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
-                    postBanner(res.reason)
+                    postBanner("Insufficient SPL USDC (${String.format("%.2f", wallet.usdcBalance)} USDC available).")
+                    return@launch
+                }
+                val atomicUsdc = (state.selectedOrderUsdc * 1_000_000.0).roundToLong().toString()
+                val quote = solanaManager.fetchJupiterSwapQuote(
+                    inputMint = cluster.usdcMint,
+                    outputMint = token.mintAddress,
+                    amountAtomic = atomicUsdc,
+                    outputDecimals = token.decimals,
+                    slippageBps = 100
+                )
+                if (quote == null || quote.rawQuoteJson == null) {
+                    prefsStore.saveWalletState(wallet.copy(isBusy = false))
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner("No live Jupiter route found for USDC → ${token.symbol}.")
+                    return@launch
+                }
+
+                when (val outcome = solanaManager.executeJupiterSwapViaMwa(
+                    sender = sender,
+                    cluster = cluster,
+                    customRpcUrl = customRpc,
+                    authToken = wallet.authToken,
+                    userPublicKeyBase58 = wallet.publicKeyBase58,
+                    quoteResponseJson = quote.rawQuoteJson
+                )) {
+                    is WalletActionOutcome.TxConfirmed -> {
+                        val fillPrice = if (quote.outUiAmount > 0) state.selectedOrderUsdc / quote.outUiAmount else token.priceUsdc
+                        val record = TradeRecord(
+                            id = UUID.randomUUID().toString(),
+                            side = TradeSide.BUY,
+                            tokenSymbol = token.symbol,
+                            usdcAmount = state.selectedOrderUsdc,
+                            tokenAmount = quote.outUiAmount,
+                            spotPriceUsdc = token.priceUsdc,
+                            fillPriceUsdc = fillPrice,
+                            slippagePct = quote.priceImpactPct,
+                            timestampMillis = System.currentTimeMillis(),
+                            devnetTxSignature = outcome.signature
+                        )
+                        val marker = buildEnteredMarker(
+                            tokenId = token.id,
+                            tokenSymbol = token.symbol,
+                            side = TradeSide.BUY,
+                            entryPrice = fillPrice,
+                            usdcAmount = state.selectedOrderUsdc,
+                            riskConfig = state.snapshot.riskConfig,
+                            txSignature = outcome.signature
+                        )
+                        val updatedSnap = state.snapshot.copy(
+                            tradeHistory = (listOf(record) + state.snapshot.tradeHistory).take(100),
+                            tradeMarkers = (listOf(marker) + state.snapshot.tradeMarkers).take(40)
+                        )
+                        prefsStore.saveAccountSnapshot(updatedSnap)
+                        prefsStore.saveWalletState(
+                            wallet.copy(
+                                isBusy = false,
+                                lastTxSignature = outcome.signature,
+                                statusMessage = "Jupiter Swap Confirmed: ${outcome.signature.take(8)}…"
+                            )
+                        )
+                        soundCueManager.playCue(SoundCueType.BUY_BLIP)
+                        postBanner("Swapped USDC → ${token.symbol} (${outcome.signature.take(8)}…)")
+                        syncConnectedWalletPortfolio()
+                    }
+                    is WalletActionOutcome.NoWalletInstalled -> {
+                        prefsStore.saveWalletState(wallet.copy(isBusy = false, statusMessage = outcome.message))
+                        soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                        postBanner(outcome.message)
+                    }
+                    is WalletActionOutcome.Failure -> {
+                        prefsStore.saveWalletState(wallet.copy(isBusy = false, statusMessage = outcome.message))
+                        soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                        postBanner(outcome.message)
+                    }
+                    else -> prefsStore.saveWalletState(wallet.copy(isBusy = false))
+                }
+            } else {
+                // Devnet real on-chain Memo + ComputeBudget order transaction signed via MWA
+                val riskSummary = if (state.snapshot.riskConfig.enabled) {
+                    "SL=${state.snapshot.riskConfig.stopLossPct.toInt()}%:TP=${state.snapshot.riskConfig.takeProfitPct.toInt()}%"
+                } else {
+                    null
+                }
+                when (val outcome = solanaManager.signAndSendOnChainOrderMemo(
+                    sender = sender,
+                    cluster = cluster,
+                    customRpcUrl = customRpc,
+                    authToken = wallet.authToken,
+                    sideLabel = "BUY",
+                    tokenSymbol = token.symbol,
+                    tokenMint = token.mintAddress,
+                    usdcAmount = state.selectedOrderUsdc,
+                    spotPrice = token.priceUsdc,
+                    riskSummary = riskSummary
+                )) {
+                    is WalletActionOutcome.TxConfirmed -> {
+                        val estTokens = if (token.priceUsdc > 0) state.selectedOrderUsdc / token.priceUsdc else 0.0
+                        val record = TradeRecord(
+                            id = UUID.randomUUID().toString(),
+                            side = TradeSide.BUY,
+                            tokenSymbol = token.symbol,
+                            usdcAmount = state.selectedOrderUsdc,
+                            tokenAmount = estTokens,
+                            spotPriceUsdc = token.priceUsdc,
+                            fillPriceUsdc = token.priceUsdc,
+                            slippagePct = state.estimatedSlippagePct,
+                            timestampMillis = System.currentTimeMillis(),
+                            devnetTxSignature = outcome.signature
+                        )
+                        val marker = buildEnteredMarker(
+                            tokenId = token.id,
+                            tokenSymbol = token.symbol,
+                            side = TradeSide.BUY,
+                            entryPrice = token.priceUsdc,
+                            usdcAmount = state.selectedOrderUsdc,
+                            riskConfig = state.snapshot.riskConfig,
+                            txSignature = outcome.signature
+                        )
+                        prefsStore.saveAccountSnapshot(
+                            state.snapshot.copy(
+                                tradeHistory = (listOf(record) + state.snapshot.tradeHistory).take(100),
+                                tradeMarkers = (listOf(marker) + state.snapshot.tradeMarkers).take(40)
+                            )
+                        )
+                        prefsStore.saveWalletState(
+                            wallet.copy(
+                                isBusy = false,
+                                lastTxSignature = outcome.signature,
+                                statusMessage = "Devnet Order Confirmed: ${outcome.signature.take(8)}…"
+                            )
+                        )
+                        soundCueManager.playCue(SoundCueType.BUY_BLIP)
+                        postBanner("Devnet BUY signed: ${outcome.signature.take(8)}…")
+                        syncConnectedWalletPortfolio()
+                    }
+                    is WalletActionOutcome.NoWalletInstalled -> {
+                        prefsStore.saveWalletState(wallet.copy(isBusy = false, statusMessage = outcome.message))
+                        soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                        postBanner(outcome.message)
+                    }
+                    is WalletActionOutcome.Failure -> {
+                        prefsStore.saveWalletState(wallet.copy(isBusy = false, statusMessage = outcome.message))
+                        soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                        postBanner(outcome.message)
+                    }
+                    else -> prefsStore.saveWalletState(wallet.copy(isBusy = false))
                 }
             }
         }
     }
 
-    fun executeSell(targetTokenId: String? = null, closeEntirePosition: Boolean = false) {
+    fun executeSell(
+        sender: ActivityResultSender?,
+        targetMintAddress: String? = null,
+        closeEntireHolding: Boolean = false
+    ) {
         val state = uiState.value
-        val token = if (targetTokenId != null) {
-            state.tokens.firstOrNull { it.id == targetTokenId } ?: state.activeToken
+        val wallet = state.walletState
+        if (!wallet.isConnected) {
+            connectWallet(sender)
+            return
+        }
+        if (wallet.isReadOnly || wallet.publicKeyBase58.isNullOrBlank()) {
+            soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+            postBanner("Watch-only wallet cannot sign. Connect MWA / Seeker wallet to swap.")
+            return
+        }
+        if (sender == null) {
+            postBanner("Activity sender unavailable for MWA signing.")
+            return
+        }
+
+        val token = if (targetMintAddress != null) {
+            state.tokens.firstOrNull { it.mintAddress.equals(targetMintAddress, ignoreCase = true) }
         } else {
             state.activeToken
-        } ?: return
+        }
 
-        val targetUsdc = if (closeEntirePosition) null else state.selectedOrderUsdc
+        val holding = if (targetMintAddress != null) {
+            wallet.holdings.firstOrNull { it.mintAddress.equals(targetMintAddress, ignoreCase = true) }
+        } else {
+            token?.let { tok ->
+                wallet.holdings.firstOrNull { it.mintAddress.equals(tok.mintAddress, ignoreCase = true) }
+            }
+        }
 
         viewModelScope.launch {
-            when (val res = TradingEngine.executeSell(
-                snapshot = state.snapshot,
-                token = token,
-                targetUsdc = targetUsdc,
-                marketPricesByTokenId = state.marketPricesMap
-            )) {
-                is TradeExecutionResult.Success -> {
-                    prefsStore.saveAccountSnapshot(res.snapshot)
-                    if (res.isProfitableClose == true) {
-                        soundCueManager.playCue(SoundCueType.WIN_FANFARE)
-                    } else {
-                        soundCueManager.playCue(SoundCueType.SELL_CHIME)
-                    }
-                    val pnl = res.record.realizedPnlUsdc ?: 0.0
-                    val pnlPrefix = if (pnl >= 0) "+" else "-"
-                    postBanner(
-                        "Sold ${token.symbol} • PnL $pnlPrefix$${String.format("%.2f", kotlin.math.abs(pnl))}"
-                    )
-                }
-                is TradeExecutionResult.Rejected -> {
+            prefsStore.saveWalletState(wallet.copy(isBusy = true))
+            val cluster = wallet.cluster
+            val customRpc = state.snapshot.customRpcUrl
+
+            if (cluster == SolanaCluster.MAINNET_BETA) {
+                if (holding == null || holding.uiAmount <= 0.0) {
+                    prefsStore.saveWalletState(wallet.copy(isBusy = false))
                     soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
-                    postBanner(res.reason)
+                    val sym = token?.symbol ?: "token"
+                    postBanner("No on-chain $sym balance in your connected wallet.")
+                    return@launch
+                }
+
+                val rawToSell = if (closeEntireHolding || holding.usdcValue <= state.selectedOrderUsdc) {
+                    holding.rawAmount
+                } else {
+                    val fraction = (state.selectedOrderUsdc / holding.usdcValue).coerceIn(0.01, 1.0)
+                    val atomic = (holding.uiAmount * fraction * 10.0.pow(holding.decimals)).roundToLong()
+                        .coerceAtLeast(1L)
+                    atomic.toString()
+                }
+
+                val quote = solanaManager.fetchJupiterSwapQuote(
+                    inputMint = holding.mintAddress,
+                    outputMint = cluster.usdcMint,
+                    amountAtomic = rawToSell,
+                    outputDecimals = 6,
+                    slippageBps = 100
+                )
+                if (quote == null || quote.rawQuoteJson == null) {
+                    prefsStore.saveWalletState(wallet.copy(isBusy = false))
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner("No live Jupiter route found for ${holding.symbol} → USDC.")
+                    return@launch
+                }
+
+                when (val outcome = solanaManager.executeJupiterSwapViaMwa(
+                    sender = sender,
+                    cluster = cluster,
+                    customRpcUrl = customRpc,
+                    authToken = wallet.authToken,
+                    userPublicKeyBase58 = wallet.publicKeyBase58,
+                    quoteResponseJson = quote.rawQuoteJson
+                )) {
+                    is WalletActionOutcome.TxConfirmed -> {
+                        val soldUi = (rawToSell.toDoubleOrNull() ?: 0.0) / 10.0.pow(holding.decimals)
+                        val fillPrice = if (soldUi > 0) quote.outUiAmount / soldUi else holding.usdcPrice
+                        val record = TradeRecord(
+                            id = UUID.randomUUID().toString(),
+                            side = TradeSide.SELL,
+                            tokenSymbol = holding.symbol,
+                            usdcAmount = quote.outUiAmount,
+                            tokenAmount = soldUi,
+                            spotPriceUsdc = holding.usdcPrice,
+                            fillPriceUsdc = fillPrice,
+                            slippagePct = quote.priceImpactPct,
+                            timestampMillis = System.currentTimeMillis(),
+                            devnetTxSignature = outcome.signature
+                        )
+                        val marker = buildEnteredMarker(
+                            tokenId = holding.tokenId ?: token?.id ?: holding.mintAddress,
+                            tokenSymbol = holding.symbol,
+                            side = TradeSide.SELL,
+                            entryPrice = fillPrice,
+                            usdcAmount = quote.outUiAmount,
+                            riskConfig = state.snapshot.riskConfig,
+                            txSignature = outcome.signature
+                        )
+                        prefsStore.saveAccountSnapshot(
+                            state.snapshot.copy(
+                                tradeHistory = (listOf(record) + state.snapshot.tradeHistory).take(100),
+                                tradeMarkers = (listOf(marker) + state.snapshot.tradeMarkers).take(40)
+                            )
+                        )
+                        prefsStore.saveWalletState(
+                            wallet.copy(
+                                isBusy = false,
+                                lastTxSignature = outcome.signature,
+                                statusMessage = "Jupiter Sell Confirmed: ${outcome.signature.take(8)}…"
+                            )
+                        )
+                        soundCueManager.playCue(SoundCueType.SELL_CHIME)
+                        postBanner("Swapped ${holding.symbol} → USDC (${outcome.signature.take(8)}…)")
+                        syncConnectedWalletPortfolio()
+                    }
+                    is WalletActionOutcome.NoWalletInstalled -> {
+                        prefsStore.saveWalletState(wallet.copy(isBusy = false, statusMessage = outcome.message))
+                        soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                        postBanner(outcome.message)
+                    }
+                    is WalletActionOutcome.Failure -> {
+                        prefsStore.saveWalletState(wallet.copy(isBusy = false, statusMessage = outcome.message))
+                        soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                        postBanner(outcome.message)
+                    }
+                    else -> prefsStore.saveWalletState(wallet.copy(isBusy = false))
+                }
+            } else {
+                val targetSymbol = holding?.symbol ?: token?.symbol ?: "SPL"
+                val targetMint = holding?.mintAddress ?: token?.mintAddress ?: ""
+                val spotPrice = holding?.usdcPrice ?: token?.priceUsdc ?: 0.0
+                val riskSummary = if (state.snapshot.riskConfig.enabled) {
+                    "SL=${state.snapshot.riskConfig.stopLossPct.toInt()}%:TP=${state.snapshot.riskConfig.takeProfitPct.toInt()}%"
+                } else {
+                    null
+                }
+                when (val outcome = solanaManager.signAndSendOnChainOrderMemo(
+                    sender = sender,
+                    cluster = cluster,
+                    customRpcUrl = customRpc,
+                    authToken = wallet.authToken,
+                    sideLabel = "SELL",
+                    tokenSymbol = targetSymbol,
+                    tokenMint = targetMint,
+                    usdcAmount = state.selectedOrderUsdc,
+                    spotPrice = spotPrice,
+                    riskSummary = riskSummary
+                )) {
+                    is WalletActionOutcome.TxConfirmed -> {
+                        val estTokens = if (spotPrice > 0) state.selectedOrderUsdc / spotPrice else 0.0
+                        val record = TradeRecord(
+                            id = UUID.randomUUID().toString(),
+                            side = TradeSide.SELL,
+                            tokenSymbol = targetSymbol,
+                            usdcAmount = state.selectedOrderUsdc,
+                            tokenAmount = estTokens,
+                            spotPriceUsdc = spotPrice,
+                            fillPriceUsdc = spotPrice,
+                            slippagePct = state.estimatedSlippagePct,
+                            timestampMillis = System.currentTimeMillis(),
+                            devnetTxSignature = outcome.signature
+                        )
+                        val marker = buildEnteredMarker(
+                            tokenId = holding?.tokenId ?: token?.id ?: targetMint,
+                            tokenSymbol = targetSymbol,
+                            side = TradeSide.SELL,
+                            entryPrice = spotPrice,
+                            usdcAmount = state.selectedOrderUsdc,
+                            riskConfig = state.snapshot.riskConfig,
+                            txSignature = outcome.signature
+                        )
+                        prefsStore.saveAccountSnapshot(
+                            state.snapshot.copy(
+                                tradeHistory = (listOf(record) + state.snapshot.tradeHistory).take(100),
+                                tradeMarkers = (listOf(marker) + state.snapshot.tradeMarkers).take(40)
+                            )
+                        )
+                        prefsStore.saveWalletState(
+                            wallet.copy(
+                                isBusy = false,
+                                lastTxSignature = outcome.signature,
+                                statusMessage = "Devnet Sell Confirmed: ${outcome.signature.take(8)}…"
+                            )
+                        )
+                        soundCueManager.playCue(SoundCueType.SELL_CHIME)
+                        postBanner("Devnet SELL signed: ${outcome.signature.take(8)}…")
+                        syncConnectedWalletPortfolio()
+                    }
+                    is WalletActionOutcome.NoWalletInstalled -> {
+                        prefsStore.saveWalletState(wallet.copy(isBusy = false, statusMessage = outcome.message))
+                        soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                        postBanner(outcome.message)
+                    }
+                    is WalletActionOutcome.Failure -> {
+                        prefsStore.saveWalletState(wallet.copy(isBusy = false, statusMessage = outcome.message))
+                        soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                        postBanner(outcome.message)
+                    }
+                    else -> prefsStore.saveWalletState(wallet.copy(isBusy = false))
                 }
             }
         }
     }
 
-    fun claimPaperUsdcFaucet() {
+    fun connectWallet(sender: ActivityResultSender?) {
+        if (sender == null) {
+            postBanner("Activity sender unavailable for MWA connection.")
+            return
+        }
         viewModelScope.launch {
-            val next = TradingEngine.claimDevnetFaucetUsdc(uiState.value.snapshot, 2_500.0)
-            prefsStore.saveAccountSnapshot(next)
+            val current = uiState.value.walletState
+            prefsStore.saveWalletState(current.copy(isBusy = true))
+            when (val outcome = solanaManager.connectWallet(sender, current.cluster, current.authToken)) {
+                is WalletActionOutcome.Connected -> {
+                    val avail = solanaManager.inspectDeviceWalletAvailability(getApplication(), current.cluster)
+                    prefsStore.saveWalletState(outcome.walletState.copy(walletAvailabilityLabel = avail))
+                    soundCueManager.playCue(SoundCueType.WIN_FANFARE)
+                    postBanner("Connected: ${outcome.walletState.shortAddress}")
+                    syncConnectedWalletPortfolio()
+                }
+                is WalletActionOutcome.NoWalletInstalled -> {
+                    prefsStore.saveWalletState(
+                        current.copy(
+                            isBusy = false,
+                            statusMessage = outcome.message
+                        )
+                    )
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner(outcome.message)
+                }
+                is WalletActionOutcome.Failure -> {
+                    prefsStore.saveWalletState(
+                        current.copy(
+                            isBusy = false,
+                            statusMessage = outcome.message
+                        )
+                    )
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner(outcome.message)
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    fun connectWatchWallet(rawAddressOrDomain: String) {
+        viewModelScope.launch {
+            val current = uiState.value.walletState
+            prefsStore.saveWalletState(current.copy(isBusy = true))
+            val res = solanaManager.resolveWalletAddressInput(rawAddressOrDomain)
+            if (res.isFailure) {
+                val msg = res.exceptionOrNull()?.message ?: "Invalid Solana address."
+                prefsStore.saveWalletState(current.copy(isBusy = false, statusMessage = msg))
+                soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                postBanner(msg)
+                return@launch
+            }
+            val pubKey = res.getOrThrow()
+            val label = if (rawAddressOrDomain.trim().endsWith(".sol", ignoreCase = true)) {
+                rawAddressOrDomain.trim()
+            } else {
+                "Watched Wallet"
+            }
+            prefsStore.saveWalletState(
+                current.copy(
+                    isConnected = true,
+                    isReadOnly = true,
+                    publicKeyBase58 = pubKey,
+                    walletName = label,
+                    authToken = null,
+                    isBusy = false,
+                    statusMessage = "Watching $label on ${current.cluster.label}"
+                )
+            )
             soundCueManager.playCue(SoundCueType.WIN_FANFARE)
-            postBanner("+2,500.00 Paper USDC deposited to Deck")
+            postBanner("Synced live wallet: ${pubKey.take(4)}…${pubKey.takeLast(4)}")
+            syncConnectedWalletPortfolio()
+        }
+    }
+
+    fun switchCluster(cluster: SolanaCluster) {
+        viewModelScope.launch {
+            val snap = uiState.value.snapshot
+            prefsStore.saveAccountSnapshot(snap.copy(preferredCluster = cluster))
+            val avail = solanaManager.inspectDeviceWalletAvailability(getApplication(), cluster)
+            val updatedWallet = uiState.value.walletState.copy(
+                cluster = cluster,
+                walletAvailabilityLabel = avail,
+                statusMessage = "Switched to Solana ${cluster.label}"
+            )
+            prefsStore.saveWalletState(updatedWallet)
+            soundCueManager.playCue(SoundCueType.DIAL_TICK)
+            postBanner("Network: Solana ${cluster.label}")
+            if (updatedWallet.isConnected) {
+                syncConnectedWalletPortfolio()
+            }
+            refreshJupiterQuotePreview()
+        }
+    }
+
+    fun syncConnectedWalletPortfolio() {
+        val wallet = uiState.value.walletState
+        val pubKey = wallet.publicKeyBase58
+        if (!wallet.isConnected || pubKey.isNullOrBlank()) return
+
+        viewModelScope.launch {
+            val customRpc = uiState.value.snapshot.customRpcUrl
+            val sync = solanaManager.fetchOnChainPortfolio(
+                publicKeyBase58 = pubKey,
+                cluster = wallet.cluster,
+                customRpcUrl = customRpc,
+                knownTokens = tokensFlow.value,
+                tokenPriceFetcher = marketRepository::fetchLiveTokenPricesByMints
+            )
+            val latestWallet = uiState.value.walletState
+            prefsStore.saveWalletState(
+                latestWallet.copy(
+                    isBusy = false,
+                    devnetSolBalance = sync.solBalance,
+                    usdcBalance = sync.usdcBalance,
+                    skrBalance = sync.skrBalance,
+                    hasSeekerGenesisToken = sync.hasSeekerGenesisToken,
+                    seekerGenesisMint = sync.seekerGenesisMint,
+                    holdings = sync.holdings,
+                    recentTxs = sync.recentTxs,
+                    statusMessage = sync.errorMessage ?: latestWallet.statusMessage
+                )
+            )
+        }
+    }
+
+    fun disconnectWallet() {
+        viewModelScope.launch {
+            val cluster = uiState.value.walletState.cluster
+            val avail = solanaManager.inspectDeviceWalletAvailability(getApplication(), cluster)
+            prefsStore.saveWalletState(
+                WalletState(
+                    cluster = cluster,
+                    walletAvailabilityLabel = avail
+                )
+            )
+            soundCueManager.playCue(SoundCueType.SELL_CHIME)
+            postBanner("Solana wallet disconnected")
+        }
+    }
+
+    fun requestDevnetSolAirdrop() {
+        val wallet = uiState.value.walletState
+        val pubKey = wallet.publicKeyBase58
+        if (pubKey == null) {
+            postBanner("Connect a Solana wallet first to request Devnet SOL.")
+            return
+        }
+        viewModelScope.launch {
+            prefsStore.saveWalletState(wallet.copy(isBusy = true))
+            val customRpc = uiState.value.snapshot.customRpcUrl
+            val sig = solanaManager.requestDevnetAirdrop(pubKey, customRpc)
+            if (sig != null) {
+                delay(2_000L)
+                syncConnectedWalletPortfolio()
+                prefsStore.saveWalletState(
+                    uiState.value.walletState.copy(
+                        isBusy = false,
+                        lastTxSignature = sig,
+                        statusMessage = "Devnet 1 SOL airdrop confirmed: ${sig.take(8)}…"
+                    )
+                )
+                soundCueManager.playCue(SoundCueType.WIN_FANFARE)
+                postBanner("Devnet 1 SOL airdrop submitted")
+            } else {
+                prefsStore.saveWalletState(
+                    uiState.value.walletState.copy(
+                        isBusy = false,
+                        statusMessage = "Devnet faucet rate-limited; retry shortly"
+                    )
+                )
+                soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                postBanner("Devnet faucet rate-limited; retry shortly")
+            }
+        }
+    }
+
+    fun claimMilestoneReward(milestone: Milestone, sender: ActivityResultSender?) {
+        if (!milestone.isUnlocked || milestone.isClaimed) return
+        val wallet = uiState.value.walletState
+        if (!wallet.canSignTransactions) {
+            postBanner("Connect an MWA / Seeker signing wallet to attest this milestone on-chain.")
+            return
+        }
+        if (sender == null) {
+            postBanner("Activity sender unavailable for MWA signing.")
+            return
+        }
+        viewModelScope.launch {
+            prefsStore.saveWalletState(wallet.copy(isBusy = true))
+            when (val outcome = solanaManager.signAndSendMilestoneClaim(
+                sender = sender,
+                cluster = wallet.cluster,
+                customRpcUrl = uiState.value.snapshot.customRpcUrl,
+                authToken = wallet.authToken,
+                milestoneId = milestone.id,
+                milestoneTitle = milestone.title
+            )) {
+                is WalletActionOutcome.TxConfirmed -> {
+                    val updatedMap = uiState.value.snapshot.claimedMilestoneSignatures + (milestone.id to outcome.signature)
+                    prefsStore.saveAccountSnapshot(
+                        uiState.value.snapshot.copy(claimedMilestoneSignatures = updatedMap)
+                    )
+                    prefsStore.saveWalletState(
+                        uiState.value.walletState.copy(
+                            isBusy = false,
+                            lastTxSignature = outcome.signature,
+                            statusMessage = "Milestone attested on Solana ${wallet.cluster.label}"
+                        )
+                    )
+                    soundCueManager.playCue(SoundCueType.WIN_FANFARE)
+                    postBanner("On-chain attestation confirmed: ${outcome.signature.take(8)}…")
+                    syncConnectedWalletPortfolio()
+                }
+                is WalletActionOutcome.NoWalletInstalled -> {
+                    prefsStore.saveWalletState(
+                        uiState.value.walletState.copy(isBusy = false, statusMessage = outcome.message)
+                    )
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner(outcome.message)
+                }
+                is WalletActionOutcome.Failure -> {
+                    prefsStore.saveWalletState(
+                        uiState.value.walletState.copy(isBusy = false, statusMessage = outcome.message)
+                    )
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner(outcome.message)
+                }
+                else -> Unit
+            }
         }
     }
 
@@ -374,8 +1109,10 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setMarketCategory(category: String) {
+        if (selectedCategoryFlow.value == category) return
         selectedCategoryFlow.value = category
         soundCueManager.playCue(SoundCueType.DIAL_TICK)
+        refreshMarkets(silent = false)
     }
 
     fun setMarketSearchQuery(query: String) {
@@ -387,154 +1124,78 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         soundCueManager.playCue(SoundCueType.DIAL_TICK)
     }
 
-    fun saveProxyBaseUrl(url: String) {
+    fun saveRpcAndProxyConfig(customRpcUrl: String, proxyBaseUrl: String) {
         viewModelScope.launch {
-            val trimmed = url.trim()
+            val trimmedRpc = customRpcUrl.trim()
+            val trimmedProxy = proxyBaseUrl.trim()
             prefsStore.saveAccountSnapshot(
-                uiState.value.snapshot.copy(proxyBaseUrl = trimmed)
-            )
-            postBanner(if (trimmed.isEmpty()) "Using live public CoinGecko API" else "Proxy URL saved")
-            refreshMarkets()
-        }
-    }
-
-    fun resetPaperAccount() {
-        viewModelScope.launch {
-            prefsStore.resetPaperAccount(uiState.value.snapshot)
-            soundCueManager.playCue(SoundCueType.SELL_CHIME)
-            postBanner("Paper trading account reset to 10,000 USDC")
-        }
-    }
-
-    fun connectWallet(sender: ActivityResultSender?) {
-        if (sender == null) {
-            postBanner("Activity sender unavailable for MWA connection.")
-            return
-        }
-        viewModelScope.launch {
-            prefsStore.saveWalletState(uiState.value.walletState.copy(isBusy = true))
-            when (val outcome = solanaManager.connectWallet(sender)) {
-                is WalletActionOutcome.Connected -> {
-                    prefsStore.saveWalletState(outcome.walletState)
-                    soundCueManager.playCue(SoundCueType.WIN_FANFARE)
-                    postBanner("Connected: ${outcome.walletState.shortAddress}")
-                }
-                is WalletActionOutcome.NoWalletInstalled -> {
-                    prefsStore.saveWalletState(
-                        uiState.value.walletState.copy(
-                            isBusy = false,
-                            statusMessage = outcome.message
-                        )
-                    )
-                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
-                    postBanner(outcome.message)
-                }
-                is WalletActionOutcome.Failure -> {
-                    prefsStore.saveWalletState(
-                        uiState.value.walletState.copy(
-                            isBusy = false,
-                            statusMessage = outcome.message
-                        )
-                    )
-                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
-                    postBanner(outcome.message)
-                }
-                else -> Unit
-            }
-        }
-    }
-
-    fun disconnectWallet() {
-        viewModelScope.launch {
-            prefsStore.saveWalletState(WalletState())
-            soundCueManager.playCue(SoundCueType.SELL_CHIME)
-            postBanner("Solana wallet disconnected")
-        }
-    }
-
-    fun refreshDevnetSolBalance() {
-        val pubKey = uiState.value.walletState.publicKeyBase58 ?: return
-        viewModelScope.launch {
-            val bal = solanaManager.fetchDevnetSolBalance(pubKey)
-            prefsStore.saveWalletState(
-                uiState.value.walletState.copy(devnetSolBalance = bal)
-            )
-        }
-    }
-
-    fun requestDevnetSolAirdrop() {
-        val pubKey = uiState.value.walletState.publicKeyBase58
-        if (pubKey == null) {
-            postBanner("Connect an MWA wallet first to request Devnet SOL.")
-            return
-        }
-        viewModelScope.launch {
-            prefsStore.saveWalletState(uiState.value.walletState.copy(isBusy = true))
-            val sig = solanaManager.requestDevnetAirdrop(pubKey)
-            val bal = solanaManager.fetchDevnetSolBalance(pubKey)
-            prefsStore.saveWalletState(
-                uiState.value.walletState.copy(
-                    isBusy = false,
-                    devnetSolBalance = bal,
-                    lastTxSignature = sig ?: uiState.value.walletState.lastTxSignature,
-                    statusMessage = if (sig != null) "Devnet 1 SOL airdrop submitted" else "Devnet faucet rate-limited; retry shortly"
+                uiState.value.snapshot.copy(
+                    customRpcUrl = trimmedRpc,
+                    proxyBaseUrl = trimmedProxy
                 )
             )
-            postBanner(if (sig != null) "Devnet 1 SOL airdrop submitted" else "Devnet faucet rate-limited; retry shortly")
-        }
-    }
-
-    fun claimMilestoneReward(milestone: Milestone, sender: ActivityResultSender?) {
-        if (!milestone.isUnlocked || milestone.isClaimed) return
-        if (sender == null) {
-            postBanner("Activity sender unavailable for MWA signing.")
-            return
-        }
-        viewModelScope.launch {
-            prefsStore.saveWalletState(uiState.value.walletState.copy(isBusy = true))
-            when (val outcome = solanaManager.signAndSendMilestoneClaim(sender, milestone.id, milestone.title)) {
-                is WalletActionOutcome.TxConfirmed -> {
-                    val updatedMap = uiState.value.snapshot.claimedMilestoneSignatures + (milestone.id to outcome.signature)
-                    prefsStore.saveAccountSnapshot(
-                        uiState.value.snapshot.copy(claimedMilestoneSignatures = updatedMap)
-                    )
-                    prefsStore.saveWalletState(
-                        uiState.value.walletState.copy(
-                            isBusy = false,
-                            lastTxSignature = outcome.signature,
-                            statusMessage = "Milestone claimed on Solana Devnet"
-                        )
-                    )
-                    soundCueManager.playCue(SoundCueType.WIN_FANFARE)
-                    postBanner("Devnet claim confirmed: ${outcome.signature.take(8)}…")
-                }
-                is WalletActionOutcome.NoWalletInstalled -> {
-                    prefsStore.saveWalletState(
-                        uiState.value.walletState.copy(isBusy = false, statusMessage = outcome.message)
-                    )
-                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
-                    postBanner(outcome.message)
-                }
-                is WalletActionOutcome.Failure -> {
-                    prefsStore.saveWalletState(
-                        uiState.value.walletState.copy(isBusy = false, statusMessage = outcome.message)
-                    )
-                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
-                    postBanner(outcome.message)
-                }
-                else -> Unit
+            postBanner("Network endpoints saved — refreshing live data")
+            refreshMarkets()
+            if (uiState.value.walletState.isConnected) {
+                syncConnectedWalletPortfolio()
             }
         }
     }
 
-    fun clearBanner() {
-        feedbackBannerFlow.value = null
+    fun updateRiskConfig(newRisk: RiskConfig) {
+        val sanitized = RiskConfig(
+            enabled = newRisk.enabled,
+            stopLossPct = newRisk.stopLossPct.coerceIn(0.5, 90.0),
+            takeProfitPct = newRisk.takeProfitPct.coerceIn(0.5, 500.0)
+        )
+        soundCueManager.playCue(SoundCueType.DIAL_TICK)
+        viewModelScope.launch {
+            prefsStore.saveAccountSnapshot(
+                uiState.value.snapshot.copy(riskConfig = sanitized)
+            )
+        }
+    }
+
+    fun clearActiveTokenMarkers() {
+        val tok = uiState.value.activeToken ?: return
+        viewModelScope.launch {
+            val remaining = uiState.value.snapshot.tradeMarkers.filterNot {
+                it.tokenId == tok.id || it.tokenSymbol.equals(tok.symbol, ignoreCase = true)
+            }
+            prefsStore.saveAccountSnapshot(
+                uiState.value.snapshot.copy(tradeMarkers = remaining)
+            )
+            postBanner("Cleared ${tok.symbol} trade markers")
+        }
+    }
+
+    private fun buildEnteredMarker(
+        tokenId: String,
+        tokenSymbol: String,
+        side: TradeSide,
+        entryPrice: Double,
+        usdcAmount: Double,
+        riskConfig: RiskConfig,
+        txSignature: String?
+    ): EnteredTradeMarker {
+        return EnteredTradeMarker(
+            id = UUID.randomUUID().toString(),
+            tokenId = tokenId,
+            tokenSymbol = tokenSymbol,
+            side = side,
+            entryPriceUsdc = entryPrice,
+            stopLossPriceUsdc = riskConfig.stopLossPriceFor(entryPrice, side),
+            takeProfitPriceUsdc = riskConfig.takeProfitPriceFor(entryPrice, side),
+            usdcAmount = usdcAmount,
+            timestampSec = System.currentTimeMillis() / 1000L,
+            txSignature = txSignature
+        )
     }
 
     private fun postBanner(message: String) {
         feedbackBannerFlow.value = message
         viewModelScope.launch {
-            delay(3_200L)
+            delay(3_600L)
             if (feedbackBannerFlow.value == message) {
                 feedbackBannerFlow.value = null
             }
@@ -555,5 +1216,13 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         val isRefreshing: Boolean,
         val category: String,
         val query: String
+    )
+
+    private data class LiveDataBundle(
+        val quote: SwapQuotePreview?,
+        val poolTrades: List<PoolTradeEntry>,
+        val marketError: String?,
+        val leaderboardPeriod: LeaderboardPeriod,
+        val feedbackBanner: String?
     )
 }

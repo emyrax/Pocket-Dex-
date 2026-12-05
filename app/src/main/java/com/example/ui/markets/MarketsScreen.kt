@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,11 +42,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.domain.model.LiquidityTier
 import com.example.domain.model.TokenPairUsdc
 import com.example.ui.PocketDexUiState
+import com.example.ui.components.CoinGeckoAttributionBadge
 import com.example.ui.components.Formatters
 import com.example.ui.components.Icon3DLiquidityGauge
 import com.example.ui.components.Icon3DSolanaBadge
@@ -102,7 +106,6 @@ fun MarketsScreen(
             onWalletClick = onOpenWallet
         )
 
-        // Search Bar + Refresh
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -112,7 +115,7 @@ fun MarketsScreen(
             OutlinedTextField(
                 value = uiState.marketSearchQuery,
                 onValueChange = onSearchQueryChange,
-                placeholder = { Text("Search Solana tokens…", color = TextMuted) },
+                placeholder = { Text("Search Solana symbol or mint…", color = TextMuted) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
@@ -162,7 +165,6 @@ fun MarketsScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // CoinGecko Category Chips
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -191,15 +193,57 @@ fun MarketsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Token List
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CoinGeckoAttributionBadge(includeGeckoTerminal = true)
+            Text(
+                text = "${filteredTokens.size} pairs",
+                style = MaterialTheme.typography.labelMedium,
+                color = TextMuted
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (filteredTokens.isEmpty()) {
+            if (uiState.marketErrorMessage != null && filteredTokens.isEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(DarkSurface)
+                            .border(1.dp, NegativeRed.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = uiState.marketErrorMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(
+                            onClick = onRefreshMarkets,
+                            colors = ButtonDefaults.buttonColors(containerColor = SolanaCyan)
+                        ) {
+                            Text("Retry Live CoinGecko Feed", color = DarkCanvas)
+                        }
+                    }
+                }
+            } else if (filteredTokens.isEmpty()) {
                 item {
                     Box(
                         modifier = Modifier
@@ -208,7 +252,11 @@ fun MarketsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No Solana pairs match your search.",
+                            text = if (uiState.isRefreshingMarkets) {
+                                "Fetching live CoinGecko & GeckoTerminal pools…"
+                            } else {
+                                "No live Solana pairs match your filter."
+                            },
                             style = MaterialTheme.typography.bodyLarge,
                             color = TextSecondary
                         )

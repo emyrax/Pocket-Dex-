@@ -129,14 +129,17 @@ fun PocketDexAppRoot(
                         },
                         onSelectToken = viewModel::selectToken,
                         onSelectTimeframe = viewModel::selectTimeframe,
-                        onBuyClick = viewModel::executeBuy,
-                        onSellClick = { viewModel.executeSell() },
+                        onBuyClick = { viewModel.executeBuy(activityResultSender) },
+                        onSellClick = { viewModel.executeSell(activityResultSender) },
                         onOrderSizeUp = viewModel::stepOrderSizeUp,
                         onOrderSizeDown = viewModel::stepOrderSizeDown,
                         onToggleAudio = viewModel::toggleMasterAudio,
+                        onUpdateRiskConfig = viewModel::updateRiskConfig,
+                        onClearMarkers = viewModel::clearActiveTokenMarkers,
                         onConnectWallet = { viewModel.connectWallet(activityResultSender) },
                         onDisconnectWallet = viewModel::disconnectWallet,
-                        onClaimPaperUsdc = viewModel::claimPaperUsdcFaucet,
+                        onSwitchCluster = viewModel::switchCluster,
+                        onRetryMarketFeed = { viewModel.refreshMarkets(silent = false) },
                         onOpenWalletSettings = { navController.navigate(AppRoute.Wallet) }
                     )
                 }
@@ -158,9 +161,15 @@ fun PocketDexAppRoot(
                 composable<AppRoute.Portfolio> {
                     PortfolioScreen(
                         uiState = uiState,
-                        onClosePosition = { tokenId ->
-                            viewModel.executeSell(targetTokenId = tokenId, closeEntirePosition = true)
+                        onSwapHoldingToUsdc = { mint ->
+                            viewModel.executeSell(
+                                sender = activityResultSender,
+                                targetMintAddress = mint,
+                                closeEntireHolding = true
+                            )
                         },
+                        onRefreshWallet = viewModel::syncConnectedWalletPortfolio,
+                        onConnectWallet = { viewModel.connectWallet(activityResultSender) },
                         onOpenWallet = { navController.navigate(AppRoute.Wallet) }
                     )
                 }
@@ -191,17 +200,16 @@ fun PocketDexAppRoot(
                         uiState = uiState,
                         onBack = { navController.popBackStack() },
                         onConnectWallet = { viewModel.connectWallet(activityResultSender) },
+                        onConnectWatchWallet = viewModel::connectWatchWallet,
                         onDisconnectWallet = viewModel::disconnectWallet,
-                        onRefreshBalance = viewModel::refreshDevnetSolBalance,
+                        onSwitchCluster = viewModel::switchCluster,
+                        onRefreshBalance = viewModel::syncConnectedWalletPortfolio,
                         onRequestDevnetAirdrop = viewModel::requestDevnetSolAirdrop,
-                        onDepositPaperUsdc = viewModel::claimPaperUsdcFaucet,
-                        onSaveProxyUrl = viewModel::saveProxyBaseUrl,
-                        onResetPaperAccount = viewModel::resetPaperAccount
+                        onSaveEndpoints = viewModel::saveRpcAndProxyConfig
                     )
                 }
             }
 
-            // Floating execution / wallet feedback toast banner
             AnimatedVisibility(
                 visible = uiState.feedbackBanner != null,
                 enter = slideInVertically { -it } + fadeIn(),
@@ -229,7 +237,7 @@ fun PocketDexAppRoot(
                     }
                 }
             }
-            // Floating yellow-and-black pill bottom navigation bar
+
             AnimatedVisibility(
                 visible = showFloatingBottomNav,
                 enter = slideInVertically { it } + fadeIn(),

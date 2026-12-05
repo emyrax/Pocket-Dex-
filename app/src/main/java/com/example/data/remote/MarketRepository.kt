@@ -3,8 +3,9 @@ package com.example.data.remote
 import com.example.domain.engine.SlippageCalculator
 import com.example.domain.model.CandlePoint
 import com.example.domain.model.ChartTimeframe
-import com.example.domain.model.LiquidityTier
 import com.example.domain.model.MarketCategory
+import com.example.domain.model.PoolTradeEntry
+import com.example.domain.model.SolanaCluster
 import com.example.domain.model.TokenPairUsdc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,214 +19,65 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.sin
 
 data class MarketFeedResult(
     val tokens: List<TokenPairUsdc>,
     val categories: List<MarketCategory>,
     val sourceLabel: String,
-    val lastUpdatedMillis: Long
+    val lastUpdatedMillis: Long,
+    val errorMessage: String? = null
 )
 
 class MarketRepository {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val defaultCategories = listOf(
-        MarketCategory("all", "All"),
-        MarketCategory("memes", "Memes"),
+    // Real SPL mint lookup populated from CoinGecko /coins/list?include_platform=true
+    private val coinGeckoMintCache = ConcurrentHashMap<String, String>()
+    private val symbolToCoinGeckoMintCache = ConcurrentHashMap<String, Pair<String, String>>() // symbol -> (id, mint)
+    private val resolvedPoolCache = ConcurrentHashMap<String, ResolvedPoolInfo>()
+    private val liveTickCandles = ConcurrentHashMap<String, MutableList<CandlePoint>>()
+    @Volatile
+    private var mintCatalogLoaded = false
+
+    private data class ResolvedPoolInfo(
+        val poolAddress: String,
+        val reserveUsd: Double,
+        val volume24hUsd: Double,
+        val dexName: String,
+        val priceUsd: Double?,
+        val change24hPct: Double?
+    )
+
+    private val categoryMapping = listOf(
+        MarketCategory("solana-ecosystem", "All"),
+        MarketCategory("solana-meme-coins", "Memes"),
         MarketCategory("depin", "DePIN"),
-        MarketCategory("solana-ai", "Solana AI"),
-        MarketCategory("defi", "DeFi"),
-        MarketCategory("liquid-staking", "Liquid Staking"),
+        MarketCategory("artificial-intelligence", "Solana AI"),
+        MarketCategory("decentralized-finance-defi", "DeFi"),
+        MarketCategory("liquid-staking-tokens", "Liquid Staking"),
         MarketCategory("gaming", "Gaming")
     )
 
-    private val baselineTokens: List<TokenPairUsdc> = listOf(
-        TokenPairUsdc(
-            id = "bonk",
-            symbol = "BONK",
-            name = "Bonk",
-            mintAddress = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-            poolAddress = "8QaXeHBrShJTdtN1rWCccBxpSVvKksQ2PCu5nufb2zbk",
-            category = "Memes",
-            priceUsdc = 0.0000248,
-            change24hPct = 12.50,
-            poolLiquidityUsd = 2_450_000.0,
-            volume24hUsd = 8_920_000.0,
-            liquidityTier = LiquidityTier.HIGH
-        ),
-        TokenPairUsdc(
-            id = "samoyedcoin",
-            symbol = "SAMO",
-            name = "Samoyedcoin",
-            mintAddress = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
-            poolAddress = "9vW2n2P1Q7FZQK3zV3eJ3rZ8h3uR6sW7m1X3bN4qP2kM",
-            category = "Memes",
-            priceUsdc = 0.0352,
-            change24hPct = -3.20,
-            poolLiquidityUsd = 385_000.0,
-            volume24hUsd = 1_120_000.0,
-            liquidityTier = LiquidityTier.MEDIUM
-        ),
-        TokenPairUsdc(
-            id = "orca",
-            symbol = "ORCA",
-            name = "Orca",
-            mintAddress = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE",
-            poolAddress = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
-            category = "DeFi",
-            priceUsdc = 3.42,
-            change24hPct = 5.14,
-            poolLiquidityUsd = 3_120_000.0,
-            volume24hUsd = 6_480_000.0,
-            liquidityTier = LiquidityTier.HIGH
-        ),
-        TokenPairUsdc(
-            id = "nosana",
-            symbol = "NOS",
-            name = "Nosana",
-            mintAddress = "nosXBVoaCTtYdLvKY6Csb4AC8JCdQKKAaWYtx2ZMoo7",
-            poolAddress = "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
-            category = "Solana AI",
-            priceUsdc = 2.84,
-            change24hPct = 15.32,
-            poolLiquidityUsd = 540_000.0,
-            volume24hUsd = 2_190_000.0,
-            liquidityTier = LiquidityTier.MEDIUM
-        ),
-        TokenPairUsdc(
-            id = "solend",
-            symbol = "SLND",
-            name = "Save (Solend)",
-            mintAddress = "SLNDpmoWTVADgEdndyvWzroNL7zSi1dF9PC3xHGtPwp",
-            poolAddress = "2QdhepnKRTLjjSqPL1PtKNwqrUkoLee5Gqs8bvZhRdMv",
-            category = "DeFi",
-            priceUsdc = 0.684,
-            change24hPct = 1.85,
-            poolLiquidityUsd = 210_000.0,
-            volume24hUsd = 490_000.0,
-            liquidityTier = LiquidityTier.MEDIUM
-        ),
-        TokenPairUsdc(
-            id = "helium",
-            symbol = "HNT",
-            name = "Helium",
-            mintAddress = "hntyVP6YFm1Hg25TN9WGLqM12b8TQmcknKrdu1oxWux",
-            poolAddress = "HNT3z7R9oU1d2nC5w7B5tK3p4N8Q1e5wL7gM9zR6x2V",
-            category = "DePIN",
-            priceUsdc = 6.18,
-            change24hPct = 8.80,
-            poolLiquidityUsd = 1_180_000.0,
-            volume24hUsd = 3_750_000.0,
-            liquidityTier = LiquidityTier.HIGH
-        ),
-        TokenPairUsdc(
-            id = "dogwifcoin",
-            symbol = "WIF",
-            name = "dogwifhat",
-            mintAddress = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
-            poolAddress = "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKbdjy4br3x5w",
-            category = "Memes",
-            priceUsdc = 1.96,
-            change24hPct = -4.65,
-            poolLiquidityUsd = 4_920_000.0,
-            volume24hUsd = 21_500_000.0,
-            liquidityTier = LiquidityTier.HIGH
-        ),
-        TokenPairUsdc(
-            id = "jito-staked-sol",
-            symbol = "JITOSOL",
-            name = "Jito Staked SOL",
-            mintAddress = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn",
-            poolAddress = "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm",
-            category = "Liquid Staking",
-            priceUsdc = 218.40,
-            change24hPct = 3.42,
-            poolLiquidityUsd = 8_750_000.0,
-            volume24hUsd = 14_200_000.0,
-            liquidityTier = LiquidityTier.HIGH
-        ),
-        TokenPairUsdc(
-            id = "star-atlas",
-            symbol = "ATLAS",
-            name = "Star Atlas",
-            mintAddress = "ATLASXmbPQxBUYbxPsV97usA3fPQYEqzQBUHgiFCUsXx",
-            poolAddress = "ATLAS9p3n7U8wQ6m5T2xV9cK1rP4yJ8hN3zB6eL5sW2f",
-            category = "Gaming",
-            priceUsdc = 0.00412,
-            change24hPct = -5.10,
-            poolLiquidityUsd = 74_500.0,
-            volume24hUsd = 195_000.0,
-            liquidityTier = LiquidityTier.LOW
-        ),
-        TokenPairUsdc(
-            id = "render-token",
-            symbol = "RENDER",
-            name = "Render",
-            mintAddress = "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
-            poolAddress = "RENDER8v5k2Q1xP6wM4rT9sC3zL7yJ2bN6hF5eW1aV",
-            category = "DePIN",
-            priceUsdc = 7.45,
-            change24hPct = 6.24,
-            poolLiquidityUsd = 1_650_000.0,
-            volume24hUsd = 5_100_000.0,
-            liquidityTier = LiquidityTier.HIGH
-        ),
-        TokenPairUsdc(
-            id = "ai16z",
-            symbol = "AI16Z",
-            name = "ai16z",
-            mintAddress = "HeLp6NuQkmYB4pYWo2zYs22mESHXPQYzXbB8n4V98jwC",
-            poolAddress = "Ai16zPool4xK7mP2qR9vN3tW8yB5cH6jL1sZ9eU4fD",
-            category = "Solana AI",
-            priceUsdc = 0.892,
-            change24hPct = 18.40,
-            poolLiquidityUsd = 420_000.0,
-            volume24hUsd = 3_900_000.0,
-            liquidityTier = LiquidityTier.MEDIUM
-        ),
-        TokenPairUsdc(
-            id = "raydium",
-            symbol = "RAY",
-            name = "Raydium",
-            mintAddress = "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
-            poolAddress = "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2",
-            category = "DeFi",
-            priceUsdc = 4.68,
-            change24hPct = 4.12,
-            poolLiquidityUsd = 5_800_000.0,
-            volume24hUsd = 19_400_000.0,
-            liquidityTier = LiquidityTier.HIGH
-        )
-    )
-
-    suspend fun fetchMarkets(proxyBaseUrl: String): MarketFeedResult = withContext(Dispatchers.IO) {
+    suspend fun fetchMarkets(
+        proxyBaseUrl: String,
+        selectedCategoryName: String = "All"
+    ): MarketFeedResult = withContext(Dispatchers.IO) {
         val trimmedProxy = proxyBaseUrl.trim().trimEnd('/')
         if (trimmedProxy.isNotEmpty()) {
             val proxied = fetchFromCustomProxy(trimmedProxy)
             if (proxied != null) return@withContext proxied
         }
 
-        val liveMerged = fetchFromPublicApis()
-        if (liveMerged != null) {
-            return@withContext liveMerged
-        }
-
-        MarketFeedResult(
-            tokens = baselineTokens.map { it.copy(candles = generateCandles(it.priceUsdc, it.change24hPct, ChartTimeframe.T15S, it.id)) },
-            categories = defaultCategories,
-            sourceLabel = "Cached Solana Feed",
-            lastUpdatedMillis = System.currentTimeMillis()
-        )
+        fetchFromLiveCoinGeckoAndGeckoTerminal(selectedCategoryName)
     }
 
     suspend fun fetchCandles(
@@ -234,48 +86,534 @@ class MarketRepository {
         proxyBaseUrl: String
     ): List<CandlePoint> = withContext(Dispatchers.IO) {
         val trimmedProxy = proxyBaseUrl.trim().trimEnd('/')
-        if (trimmedProxy.isNotEmpty()) {
-            val proxyCandles = fetchProxyPoolCandles(trimmedProxy, token.poolAddress, timeframe)
+        val activePool = ensureResolvedPoolAddress(token)
+
+        if (trimmedProxy.isNotEmpty() && activePool.isNotBlank()) {
+            val proxyCandles = fetchProxyPoolCandles(trimmedProxy, activePool, timeframe)
             if (proxyCandles.isNotEmpty()) return@withContext proxyCandles
         }
 
-        val geckoCandles = fetchGeckoTerminalOhlcv(token.poolAddress, timeframe)
-        if (geckoCandles.isNotEmpty()) {
-            return@withContext if (timeframe == ChartTimeframe.T15S) {
-                expandMinuteTo15s(geckoCandles, token.priceUsdc)
-            } else {
-                geckoCandles
+        if (activePool.isNotBlank()) {
+            val gtCandles = fetchGeckoTerminalOhlcv(activePool, timeframe)
+            if (gtCandles.isNotEmpty()) {
+                return@withContext if (timeframe == ChartTimeframe.T15S) {
+                    mergeWithLiveTicks(token.id, gtCandles, token.priceUsdc)
+                } else {
+                    gtCandles
+                }
             }
         }
 
-        generateCandles(token.priceUsdc, token.change24hPct, timeframe, token.id)
+        // Fallback to genuine CoinGecko OHLC endpoint for CoinGecko-listed coins
+        if (!token.id.startsWith("gt_")) {
+            val cgOhlc = fetchCoinGeckoOhlc(token.id, timeframe)
+            if (cgOhlc.isNotEmpty()) {
+                return@withContext if (timeframe == ChartTimeframe.T15S) {
+                    mergeWithLiveTicks(token.id, cgOhlc, token.priceUsdc)
+                } else {
+                    cgOhlc
+                }
+            }
+        }
+
+        // Return any accumulated real live ticks if historical OHLCV isn't available yet
+        liveTickCandles[token.id]?.toList().orEmpty()
+    }
+
+    suspend fun fetchLiveSpotPrice(token: TokenPairUsdc, proxyBaseUrl: String): Double? = withContext(Dispatchers.IO) {
+        val trimmedProxy = proxyBaseUrl.trim().trimEnd('/')
+        if (trimmedProxy.isNotEmpty() && !token.id.startsWith("gt_")) {
+            runCatching {
+                val raw = getJson("$trimmedProxy/api/prices?ids=${token.id}") ?: return@runCatching null
+                val root = json.parseToJsonElement(raw).jsonObject
+                val p = root[token.id]?.jsonObject?.get("usd")?.jsonPrimitive?.doubleOrNull
+                    ?: root[token.id]?.jsonObject?.get("usdc")?.jsonPrimitive?.doubleOrNull
+                if (p != null && p > 0.0) {
+                    recordLiveTick(token.id, p)
+                    return@withContext p
+                }
+            }
+        }
+
+        // Try Jupiter Price API v2 by mint address (fast, real-time DEX price)
+        if (token.mintAddress.isNotBlank()) {
+            runCatching {
+                val jupUrl = "https://lite-api.jup.ag/price/v2?ids=${token.mintAddress}"
+                val raw = getJson(jupUrl)
+                if (raw != null) {
+                    val root = json.parseToJsonElement(raw).jsonObject
+                    val priceStr = root["data"]?.jsonObject
+                        ?.get(token.mintAddress)?.jsonObject
+                        ?.get("price")?.jsonPrimitive?.content
+                    val p = priceStr?.toDoubleOrNull()
+                    if (p != null && p > 0.0) {
+                        recordLiveTick(token.id, p)
+                        return@withContext p
+                    }
+                }
+            }
+        }
+
+        // Fallback to CoinGecko /simple/price
+        if (!token.id.startsWith("gt_")) {
+            runCatching {
+                val cgUrl = "https://api.coingecko.com/api/v3/simple/price?ids=${token.id}&vs_currencies=usd"
+                val raw = getJson(cgUrl)
+                if (raw != null) {
+                    val root = json.parseToJsonElement(raw).jsonObject
+                    val p = root[token.id]?.jsonObject?.get("usd")?.jsonPrimitive?.doubleOrNull
+                    if (p != null && p > 0.0) {
+                        recordLiveTick(token.id, p)
+                        return@withContext p
+                    }
+                }
+            }
+        }
+        null
+    }
+
+    suspend fun fetchLiveTokenPricesByMints(mints: List<String>): Map<String, Pair<Double, Double>> =
+        withContext(Dispatchers.IO) {
+            if (mints.isEmpty()) return@withContext emptyMap()
+            val result = mutableMapOf<String, Pair<Double, Double>>()
+            val distinct = mints.distinct().take(40)
+
+            // 1. CoinGecko /simple/token_price/solana (gives USD price + real 24h change)
+            runCatching {
+                val joined = distinct.joinToString(",")
+                val cgUrl =
+                    "https://api.coingecko.com/api/v3/simple/token_price/solana?contract_addresses=$joined&vs_currencies=usd&include_24hr_change=true"
+                val body = getJson(cgUrl)
+                if (body != null) {
+                    val root = json.parseToJsonElement(body).jsonObject
+                    root.entries.forEach { (mintKey, valEl) ->
+                        val obj = valEl.jsonObject
+                        val usd = obj["usd"]?.jsonPrimitive?.doubleOrNull ?: return@forEach
+                        val ch24 = obj["usd_24h_change"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                        result[mintKey] = usd to ch24
+                    }
+                }
+            }
+
+            // 2. Fill remaining mints via Jupiter Price API v2
+            val missing = distinct.filterNot { it in result.keys }
+            if (missing.isNotEmpty()) {
+                runCatching {
+                    val joined = missing.joinToString(",")
+                    val jupUrl = "https://lite-api.jup.ag/price/v2?ids=$joined"
+                    val body = getJson(jupUrl)
+                    if (body != null) {
+                        val dataObj = json.parseToJsonElement(body).jsonObject["data"]?.jsonObject
+                        dataObj?.entries?.forEach { (mintKey, valEl) ->
+                            val price = valEl.jsonObject["price"]?.jsonPrimitive?.content?.toDoubleOrNull()
+                            if (price != null && price > 0.0) {
+                                result[mintKey] = price to 0.0
+                            }
+                        }
+                    }
+                }
+            }
+            result
+        }
+
+    suspend fun fetchPoolLiveTrades(
+        poolAddress: String,
+        cluster: SolanaCluster = SolanaCluster.MAINNET_BETA
+    ): List<PoolTradeEntry> = withContext(Dispatchers.IO) {
+        if (poolAddress.isBlank()) return@withContext emptyList()
+        runCatching {
+            val url = "https://api.geckoterminal.com/api/v2/networks/solana/pools/$poolAddress/trades"
+            val body = getJson(url) ?: return@withContext emptyList()
+            val dataArr = json.parseToJsonElement(body).jsonObject["data"]?.jsonArray ?: return@withContext emptyList()
+            dataArr.mapNotNull { el ->
+                val attrs = el.jsonObject["attributes"]?.jsonObject ?: return@mapNotNull null
+                val txHash = attrs["tx_hash"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                val trader = attrs["tx_from_address"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                val kind = attrs["kind"]?.jsonPrimitive?.content ?: "buy"
+                val volUsd = attrs["volume_in_usd"]?.jsonPrimitive?.content?.toDoubleOrNull()
+                    ?: attrs["volume_in_usd"]?.jsonPrimitive?.doubleOrNull
+                    ?: 0.0
+                val tsIso = attrs["block_timestamp"]?.jsonPrimitive?.content ?: ""
+                PoolTradeEntry(
+                    txHash = txHash,
+                    traderAddress = trader,
+                    kind = kind,
+                    volumeUsd = volUsd,
+                    timestampIso = tsIso,
+                    explorerUrl = "https://explorer.solana.com/tx/$txHash${cluster.explorerClusterParam}"
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun resolveBestPoolAddress(token: TokenPairUsdc): String = withContext(Dispatchers.IO) {
+        ensureResolvedPoolAddress(token)
+    }
+
+    private fun ensureResolvedPoolAddress(token: TokenPairUsdc): String {
+        if (token.poolAddress.isNotBlank()) return token.poolAddress
+        if (token.mintAddress.isBlank()) return ""
+        resolvedPoolCache[token.mintAddress]?.let { return it.poolAddress }
+
+        val fetched = fetchTopPoolForMint(token.mintAddress)
+        if (fetched != null) {
+            resolvedPoolCache[token.mintAddress] = fetched
+            return fetched.poolAddress
+        }
+        return ""
+    }
+
+    private fun fetchTopPoolForMint(mintAddress: String): ResolvedPoolInfo? {
+        return runCatching {
+            val url = "https://api.geckoterminal.com/api/v2/networks/solana/tokens/$mintAddress/pools?page=1"
+            val body = getJson(url) ?: return@runCatching null
+            val dataArr = json.parseToJsonElement(body).jsonObject["data"]?.jsonArray ?: return@runCatching null
+            val first = dataArr.firstOrNull()?.jsonObject ?: return@runCatching null
+            val attrs = first["attributes"]?.jsonObject ?: return@runCatching null
+            val poolAddr = attrs["address"]?.jsonPrimitive?.content ?: return@runCatching null
+            val reserveUsd = attrs["reserve_in_usd"]?.jsonPrimitive?.content?.toDoubleOrNull()
+                ?: attrs["reserve_in_usd"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+            val vol24h = attrs["volume_usd"]?.jsonObject?.get("h24")?.jsonPrimitive?.content?.toDoubleOrNull()
+                ?: attrs["volume_usd"]?.jsonObject?.get("h24")?.jsonPrimitive?.doubleOrNull ?: 0.0
+            val dexName = first["relationships"]?.jsonObject
+                ?.get("dex")?.jsonObject
+                ?.get("data")?.jsonObject
+                ?.get("id")?.jsonPrimitive?.content ?: "Solana DEX"
+            val priceUsd = attrs["base_token_price_usd"]?.jsonPrimitive?.content?.toDoubleOrNull()
+                ?: attrs["base_token_price_usd"]?.jsonPrimitive?.doubleOrNull
+            val ch24h = attrs["price_change_percentage"]?.jsonObject
+                ?.get("h24")?.jsonPrimitive?.content?.toDoubleOrNull()
+                ?: attrs["price_change_percentage"]?.jsonObject
+                    ?.get("h24")?.jsonPrimitive?.doubleOrNull
+            ResolvedPoolInfo(poolAddr, reserveUsd, vol24h, dexName, priceUsd, ch24h)
+        }.getOrNull()
+    }
+
+    private fun fetchFromLiveCoinGeckoAndGeckoTerminal(selectedCategoryName: String): MarketFeedResult {
+        ensureCoinGeckoSolanaMintCatalogLoaded()
+
+        val categories = fetchLiveCategories()
+        val selectedCgCatId = categories.firstOrNull {
+            it.name.equals(selectedCategoryName, ignoreCase = true)
+        }?.id ?: "solana-ecosystem"
+
+        // 1. Live GeckoTerminal trending + top Solana pools (real pools, reserves, mints, logos)
+        val gtPoolsByMint = linkedMapOf<String, TokenPairUsdc>()
+        val gtPoolsBySymbol = linkedMapOf<String, TokenPairUsdc>()
+        var gtSuccess = false
+
+        listOf(
+            "https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?include=base_token,quote_token&page=1",
+            "https://api.geckoterminal.com/api/v2/networks/solana/pools?include=base_token,quote_token&page=1"
+        ).forEach { endpoint ->
+            runCatching {
+                val body = getJson(endpoint) ?: return@runCatching
+                val parsed = parseGeckoTerminalPoolsResponse(body)
+                if (parsed.isNotEmpty()) gtSuccess = true
+                parsed.forEach { pool ->
+                    val existing = gtPoolsByMint[pool.mintAddress]
+                    if (existing == null || pool.poolLiquidityUsd > existing.poolLiquidityUsd) {
+                        gtPoolsByMint[pool.mintAddress] = pool
+                        gtPoolsBySymbol[pool.symbol.uppercase()] = pool
+                    }
+                    resolvedPoolCache[pool.mintAddress] = ResolvedPoolInfo(
+                        poolAddress = pool.poolAddress,
+                        reserveUsd = pool.poolLiquidityUsd,
+                        volume24hUsd = pool.volume24hUsd,
+                        dexName = pool.dexName,
+                        priceUsd = pool.priceUsdc,
+                        change24hPct = pool.change24hPct
+                    )
+                }
+            }
+        }
+
+        // 2. Live CoinGecko Solana Ecosystem Markets (plus active category if different)
+        val cgTokens = mutableListOf<TokenPairUsdc>()
+        var cgSuccess = false
+
+        val cgCategoriesToQuery = if (selectedCgCatId == "solana-ecosystem") {
+            listOf("solana-ecosystem" to "All")
+        } else {
+            listOf("solana-ecosystem" to "All", selectedCgCatId to selectedCategoryName)
+        }
+
+        val seenCgIds = mutableSetOf<String>()
+        cgCategoriesToQuery.forEach { (cgCatId, displayCatName) ->
+            runCatching {
+                val cgUrl =
+                    "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&category=$cgCatId&order=volume_desc&per_page=40&page=1&sparkline=false&price_change_percentage=24h"
+                val body = getJson(cgUrl) ?: return@runCatching
+                val arr = json.parseToJsonElement(body).jsonArray
+                if (arr.isNotEmpty()) cgSuccess = true
+                for (item in arr) {
+                    val obj = item.jsonObject
+                    val id = obj["id"]?.jsonPrimitive?.content ?: continue
+                    val symbol = obj["symbol"]?.jsonPrimitive?.content?.uppercase() ?: continue
+                    if (symbol == "USDC" || symbol == "USDT" || symbol == "USDS") continue
+                    val name = obj["name"]?.jsonPrimitive?.content ?: symbol
+                    val price = obj["current_price"]?.jsonPrimitive?.doubleOrNull ?: continue
+                    if (price <= 0.0) continue
+                    val change24h = obj["price_change_percentage_24h"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                    val volume24h = obj["total_volume"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                    val marketCap = obj["market_cap"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                    val iconUrl = obj["image"]?.jsonPrimitive?.content
+
+                    val resolvedMint = coinGeckoMintCache[id]
+                        ?: symbolToCoinGeckoMintCache[symbol]?.takeIf { it.first == id }?.second
+                        ?: gtPoolsBySymbol[symbol]?.mintAddress
+                        ?: if (symbol == "SOL") "So11111111111111111111111111111111111111112" else ""
+
+                    // Skip CoinGecko entries that don't have a real Solana SPL mint address
+                    if (resolvedMint.isBlank()) continue
+
+                    val gtMatch = gtPoolsByMint[resolvedMint] ?: gtPoolsBySymbol[symbol]
+                    val realPoolAddr = gtMatch?.poolAddress ?: resolvedPoolCache[resolvedMint]?.poolAddress ?: ""
+                    val realLiquidity = gtMatch?.poolLiquidityUsd
+                        ?: resolvedPoolCache[resolvedMint]?.reserveUsd
+                        ?: max(volume24h * 0.25, 0.0)
+
+                    recordLiveTick(id, price)
+
+                    val categoryLabel = if (displayCatName != "All") {
+                        displayCatName
+                    } else {
+                        inferSolanaCategoryLabel(id, symbol, name)
+                    }
+
+                    if (!seenCgIds.add(id)) {
+                        // Update category label if fetched under a specific CoinGecko category
+                        if (displayCatName != "All") {
+                            val idx = cgTokens.indexOfFirst { it.id == id }
+                            if (idx >= 0) cgTokens[idx] = cgTokens[idx].copy(category = displayCatName)
+                        }
+                        continue
+                    }
+
+                    cgTokens += TokenPairUsdc(
+                        id = id,
+                        symbol = symbol,
+                        name = name,
+                        mintAddress = resolvedMint,
+                        poolAddress = realPoolAddr,
+                        category = categoryLabel,
+                        priceUsdc = price,
+                        change24hPct = change24h,
+                        poolLiquidityUsd = realLiquidity,
+                        volume24hUsd = gtMatch?.volume24hUsd ?: volume24h,
+                        liquidityTier = SlippageCalculator.classifyLiquidityTier(realLiquidity),
+                        decimals = if (symbol == "SOL") 9 else 6,
+                        dexName = gtMatch?.dexName ?: "Solana DEX",
+                        marketCapUsd = marketCap,
+                        iconUrl = iconUrl ?: gtMatch?.iconUrl
+                    )
+                }
+            }
+        }
+
+        if (!cgSuccess && !gtSuccess) {
+            return MarketFeedResult(
+                tokens = emptyList(),
+                categories = categories,
+                sourceLabel = "Offline • CoinGecko Unreachable",
+                lastUpdatedMillis = System.currentTimeMillis(),
+                errorMessage = "Unable to load live Solana prices from CoinGecko or GeckoTerminal. Check your connection and tap Refresh."
+            )
+        }
+
+        // Merge CoinGecko primary tokens with pure GeckoTerminal Solana DEX pools not yet in list
+        val presentMints = cgTokens.map { it.mintAddress }.toSet()
+        val extraGtPools = gtPoolsByMint.values
+            .filter { it.mintAddress !in presentMints && it.symbol != "SOL" && it.symbol != "USDC" }
+            .take(15)
+        extraGtPools.forEach { recordLiveTick(it.id, it.priceUsdc) }
+
+        val combined = (cgTokens + extraGtPools)
+            .sortedByDescending { it.volume24hUsd }
+
+        val source = when {
+            cgSuccess && gtSuccess -> "Live CoinGecko + GeckoTerminal"
+            cgSuccess -> "Live CoinGecko API"
+            else -> "Live GeckoTerminal Pools"
+        }
+
+        return MarketFeedResult(
+            tokens = combined,
+            categories = categories,
+            sourceLabel = source,
+            lastUpdatedMillis = System.currentTimeMillis(),
+            errorMessage = if (combined.isEmpty()) "No live Solana/USDC markets returned." else null
+        )
+    }
+
+    private fun parseGeckoTerminalPoolsResponse(body: String): List<TokenPairUsdc> {
+        val root = json.parseToJsonElement(body).jsonObject
+        val tokenMetaById = mutableMapOf<String, Pair<String, String?>>() // "solana_<mint>" -> (symbol, imageUrl)
+        val includedArr = root["included"]?.jsonArray ?: JsonArray(emptyList())
+        for (inc in includedArr) {
+            val incObj = inc.jsonObject
+            val incId = incObj["id"]?.jsonPrimitive?.content ?: continue
+            val attrs = incObj["attributes"]?.jsonObject ?: continue
+            val sym = attrs["symbol"]?.jsonPrimitive?.content?.uppercase() ?: ""
+            val img = attrs["image_url"]?.jsonPrimitive?.content
+            tokenMetaById[incId] = sym to img
+        }
+
+        val dataArr = root["data"]?.jsonArray ?: JsonArray(emptyList())
+        val out = mutableListOf<TokenPairUsdc>()
+        for (poolEl in dataArr) {
+            val poolObj = poolEl.jsonObject
+            val attrs = poolObj["attributes"]?.jsonObject ?: continue
+            val poolAddress = attrs["address"]?.jsonPrimitive?.content ?: continue
+            val poolName = attrs["name"]?.jsonPrimitive?.content ?: continue
+            val basePrice = attrs["base_token_price_usd"]?.jsonPrimitive?.content?.toDoubleOrNull()
+                ?: attrs["base_token_price_usd"]?.jsonPrimitive?.doubleOrNull
+                ?: continue
+            if (basePrice <= 0.0) continue
+
+            val reserveUsd = attrs["reserve_in_usd"]?.jsonPrimitive?.content?.toDoubleOrNull()
+                ?: attrs["reserve_in_usd"]?.jsonPrimitive?.doubleOrNull
+                ?: 0.0
+            val change24h = attrs["price_change_percentage"]?.jsonObject
+                ?.get("h24")?.jsonPrimitive?.content?.toDoubleOrNull()
+                ?: attrs["price_change_percentage"]?.jsonObject
+                    ?.get("h24")?.jsonPrimitive?.doubleOrNull
+                ?: 0.0
+            val vol24h = attrs["volume_usd"]?.jsonObject
+                ?.get("h24")?.jsonPrimitive?.content?.toDoubleOrNull()
+                ?: attrs["volume_usd"]?.jsonObject
+                    ?.get("h24")?.jsonPrimitive?.doubleOrNull
+                ?: 0.0
+
+            val rels = poolObj["relationships"]?.jsonObject
+            val baseTokenId = rels?.get("base_token")?.jsonObject
+                ?.get("data")?.jsonObject
+                ?.get("id")?.jsonPrimitive?.content ?: ""
+            val mintAddress = baseTokenId.removePrefix("solana_")
+            if (mintAddress.isBlank()) continue
+
+            val dexId = rels?.get("dex")?.jsonObject
+                ?.get("data")?.jsonObject
+                ?.get("id")?.jsonPrimitive?.content ?: "Solana DEX"
+
+            val meta = tokenMetaById[baseTokenId]
+            val symbol = (meta?.first?.takeIf { it.isNotBlank() }
+                ?: poolName.substringBefore("/").trim().uppercase()).take(12)
+            if (symbol.isBlank() || symbol == "USDC" || symbol == "USDT") continue
+
+            val catLabel = inferSolanaCategoryLabel(symbol.lowercase(), symbol, poolName)
+            out += TokenPairUsdc(
+                id = "gt_${mintAddress.take(12)}",
+                symbol = symbol,
+                name = poolName.substringBefore("/").trim(),
+                mintAddress = mintAddress,
+                poolAddress = poolAddress,
+                category = catLabel,
+                priceUsdc = basePrice,
+                change24hPct = change24h,
+                poolLiquidityUsd = reserveUsd,
+                volume24hUsd = vol24h,
+                liquidityTier = SlippageCalculator.classifyLiquidityTier(reserveUsd),
+                decimals = 6,
+                dexName = dexId.replace("-", " ").replaceFirstChar { it.uppercase() },
+                iconUrl = meta?.second
+            )
+        }
+        return out
+    }
+
+    private fun ensureCoinGeckoSolanaMintCatalogLoaded() {
+        if (mintCatalogLoaded && coinGeckoMintCache.isNotEmpty()) return
+        runCatching {
+            val url = "https://api.coingecko.com/api/v3/coins/list?include_platform=true"
+            val body = getJson(url) ?: return
+            val arr = json.parseToJsonElement(body).jsonArray
+            for (el in arr) {
+                val obj = el.jsonObject
+                val id = obj["id"]?.jsonPrimitive?.content ?: continue
+                val symbol = obj["symbol"]?.jsonPrimitive?.content?.uppercase() ?: ""
+                val platforms = obj["platforms"]?.jsonObject ?: continue
+                val solMint = platforms["solana"]?.jsonPrimitive?.content?.trim()
+                if (!solMint.isNullOrBlank()) {
+                    coinGeckoMintCache[id] = solMint
+                    if (symbol.isNotBlank()) {
+                        symbolToCoinGeckoMintCache.putIfAbsent(symbol, id to solMint)
+                    }
+                }
+            }
+            if (coinGeckoMintCache.isNotEmpty()) {
+                mintCatalogLoaded = true
+            }
+        }
+    }
+
+    private fun fetchLiveCategories(): List<MarketCategory> {
+        val fetched = runCatching {
+            val url = "https://api.coingecko.com/api/v3/coins/categories?order=market_cap_desc"
+            val body = getJson(url) ?: return@runCatching emptyList<MarketCategory>()
+            val arr = json.parseToJsonElement(body).jsonArray
+            val changeById = mutableMapOf<String, Double>()
+            for (item in arr) {
+                val obj = item.jsonObject
+                val id = obj["id"]?.jsonPrimitive?.content ?: continue
+                val ch = obj["market_cap_change_24h"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                changeById[id] = ch
+            }
+            categoryMapping.map { cat ->
+                cat.copy(marketCapChange24h = changeById[cat.id] ?: 0.0)
+            }
+        }.getOrDefault(emptyList())
+        return fetched.ifEmpty { categoryMapping }
     }
 
     private fun fetchFromCustomProxy(proxyBase: String): MarketFeedResult? {
         return runCatching {
-            val ids = baselineTokens.joinToString(",") { it.id }
-            val priceBody = getJson("$proxyBase/api/prices?ids=$ids") ?: return null
-            val priceRoot = json.parseToJsonElement(priceBody).jsonObject
-
-            val updatedTokens = baselineTokens.map { base ->
-                val obj = priceRoot[base.id]?.jsonObject
-                val livePrice = obj?.get("usd")?.jsonPrimitive?.doubleOrNull
-                    ?: obj?.get("usdc")?.jsonPrimitive?.doubleOrNull
-                    ?: base.priceUsdc
-                val liveChange = obj?.get("usd_24h_change")?.jsonPrimitive?.doubleOrNull
-                    ?: base.change24hPct
-                base.copy(
-                    priceUsdc = livePrice,
-                    change24hPct = liveChange,
-                    candles = generateCandles(livePrice, liveChange, ChartTimeframe.T15S, base.id)
-                )
+            val categories = fetchProxyCategories(proxyBase) ?: categoryMapping
+            val raw = getJson("$proxyBase/api/markets?network=solana")
+                ?: getJson("$proxyBase/api/prices")
+                ?: return null
+            val root = json.parseToJsonElement(raw)
+            val parsedTokens = if (root is JsonArray) {
+                root.mapNotNull { el ->
+                    val obj = el.jsonObject
+                    val id = obj["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                    val symbol = obj["symbol"]?.jsonPrimitive?.content?.uppercase() ?: return@mapNotNull null
+                    val name = obj["name"]?.jsonPrimitive?.content ?: symbol
+                    val mint = obj["mintAddress"]?.jsonPrimitive?.content ?: obj["mint"]?.jsonPrimitive?.content ?: ""
+                    val pool = obj["poolAddress"]?.jsonPrimitive?.content ?: obj["pool"]?.jsonPrimitive?.content ?: ""
+                    val price = obj["priceUsdc"]?.jsonPrimitive?.doubleOrNull
+                        ?: obj["current_price"]?.jsonPrimitive?.doubleOrNull
+                        ?: obj["usd"]?.jsonPrimitive?.doubleOrNull
+                        ?: return@mapNotNull null
+                    val ch24 = obj["change24hPct"]?.jsonPrimitive?.doubleOrNull
+                        ?: obj["price_change_percentage_24h"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                    val liq = obj["poolLiquidityUsd"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                    val vol = obj["volume24hUsd"]?.jsonPrimitive?.doubleOrNull
+                        ?: obj["total_volume"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                    val cat = obj["category"]?.jsonPrimitive?.content ?: "DeFi"
+                    TokenPairUsdc(
+                        id = id,
+                        symbol = symbol,
+                        name = name,
+                        mintAddress = mint,
+                        poolAddress = pool,
+                        category = cat,
+                        priceUsdc = price,
+                        change24hPct = ch24,
+                        poolLiquidityUsd = liq,
+                        volume24hUsd = vol,
+                        liquidityTier = SlippageCalculator.classifyLiquidityTier(liq),
+                        iconUrl = obj["image"]?.jsonPrimitive?.content
+                    )
+                }
+            } else {
+                emptyList()
             }
-
-            val categories = fetchProxyCategories(proxyBase) ?: defaultCategories
+            if (parsedTokens.isEmpty()) return null
             MarketFeedResult(
-                tokens = updatedTokens,
+                tokens = parsedTokens,
                 categories = categories,
-                sourceLabel = "Proxy Connected",
+                sourceLabel = "Live Proxy Connected",
                 lastUpdatedMillis = System.currentTimeMillis()
             )
         }.getOrNull()
@@ -291,7 +629,7 @@ class MarketRepository {
                 val name = obj["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
                 MarketCategory(id = id, name = name)
             }
-            if (parsed.isEmpty()) null else listOf(MarketCategory("all", "All")) + parsed
+            if (parsed.isEmpty()) null else listOf(MarketCategory("solana-ecosystem", "All")) + parsed
         }.getOrNull()
     }
 
@@ -306,95 +644,6 @@ class MarketRepository {
             val arr = obj["ohlcv"]?.jsonArray ?: return emptyList()
             parseOhlcvArray(arr)
         }.getOrDefault(emptyList())
-    }
-
-    private fun fetchFromPublicApis(): MarketFeedResult? {
-        val coinGeckoMap = mutableMapOf<String, Pair<Double, Double>>()
-        val iconMap = mutableMapOf<String, String>()
-        var anyLiveSuccess = false
-
-        runCatching {
-            val cgUrl =
-                "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=35&page=1&sparkline=false"
-            val body = getJson(cgUrl)
-            if (body != null) {
-                val arr = json.parseToJsonElement(body).jsonArray
-                for (item in arr) {
-                    val obj = item.jsonObject
-                    val id = obj["id"]?.jsonPrimitive?.content ?: continue
-                    val price = obj["current_price"]?.jsonPrimitive?.doubleOrNull ?: continue
-                    val change = obj["price_change_percentage_24h"]?.jsonPrimitive?.doubleOrNull ?: 0.0
-                    val image = obj["image"]?.jsonPrimitive?.content
-                    coinGeckoMap[id] = price to change
-                    if (!image.isNullOrBlank()) iconMap[id] = image
-                }
-                if (coinGeckoMap.isNotEmpty()) anyLiveSuccess = true
-            }
-        }
-
-        val geckoPools = mutableListOf<TokenPairUsdc>()
-        runCatching {
-            val gtUrl = "https://api.geckoterminal.com/api/v2/networks/solana/pools?page=1"
-            val body = getJson(gtUrl)
-            if (body != null) {
-                val root = json.parseToJsonElement(body).jsonObject
-                val dataArr = root["data"]?.jsonArray ?: JsonArray(emptyList())
-                for (poolEl in dataArr.take(10)) {
-                    val poolObj = poolEl.jsonObject
-                    val attrs = poolObj["attributes"]?.jsonObject ?: continue
-                    val address = attrs["address"]?.jsonPrimitive?.content ?: continue
-                    val name = attrs["name"]?.jsonPrimitive?.content ?: continue
-                    val basePrice = attrs["base_token_price_usd"]?.jsonPrimitive?.doubleOrNull ?: continue
-                    val reserveUsd = attrs["reserve_in_usd"]?.jsonPrimitive?.doubleOrNull ?: 150_000.0
-                    val change24h = attrs["price_change_percentage"]?.jsonObject
-                        ?.get("h24")?.jsonPrimitive?.doubleOrNull ?: 0.0
-                    val vol24h = attrs["volume_usd"]?.jsonObject
-                        ?.get("h24")?.jsonPrimitive?.doubleOrNull ?: 250_000.0
-                    val symbol = name.substringBefore("/").trim().uppercase().take(10)
-                    if (symbol.isBlank() || symbol == "SOL" || symbol == "USDC") continue
-                    geckoPools += TokenPairUsdc(
-                        id = "gt_${address.take(10)}",
-                        symbol = symbol,
-                        name = "$symbol Pool",
-                        mintAddress = address,
-                        poolAddress = address,
-                        category = if (reserveUsd < 300_000.0) "Memes" else "DeFi",
-                        priceUsdc = basePrice,
-                        change24hPct = change24h,
-                        poolLiquidityUsd = reserveUsd,
-                        volume24hUsd = vol24h,
-                        liquidityTier = SlippageCalculator.classifyLiquidityTier(reserveUsd)
-                    )
-                }
-                if (geckoPools.isNotEmpty()) anyLiveSuccess = true
-            }
-        }
-
-        if (!anyLiveSuccess) return null
-
-        val mergedBaseline = baselineTokens.map { base ->
-            val live = coinGeckoMap[base.id]
-            val price = live?.first ?: base.priceUsdc
-            val change = live?.second ?: base.change24hPct
-            base.copy(
-                priceUsdc = price,
-                change24hPct = change,
-                iconUrl = iconMap[base.id] ?: base.iconUrl,
-                candles = generateCandles(price, change, ChartTimeframe.T15S, base.id)
-            )
-        }
-
-        val existingSymbols = mergedBaseline.map { it.symbol.uppercase() }.toSet()
-        val extraPools = geckoPools.filter { it.symbol.uppercase() !in existingSymbols }.take(6).map { pool ->
-            pool.copy(candles = generateCandles(pool.priceUsdc, pool.change24hPct, ChartTimeframe.T15S, pool.id))
-        }
-
-        return MarketFeedResult(
-            tokens = mergedBaseline + extraPools,
-            categories = defaultCategories,
-            sourceLabel = "Live CoinGecko + GeckoTerminal",
-            lastUpdatedMillis = System.currentTimeMillis()
-        )
     }
 
     private fun fetchGeckoTerminalOhlcv(
@@ -422,6 +671,29 @@ class MarketRepository {
         }.getOrDefault(emptyList())
     }
 
+    private fun fetchCoinGeckoOhlc(coinId: String, timeframe: ChartTimeframe): List<CandlePoint> {
+        val days = when (timeframe) {
+            ChartTimeframe.T15S, ChartTimeframe.T1M, ChartTimeframe.T5M, ChartTimeframe.T15M -> 1
+            ChartTimeframe.T1H, ChartTimeframe.T4H -> 7
+            ChartTimeframe.T1D -> 30
+        }
+        return runCatching {
+            val url = "https://api.coingecko.com/api/v3/coins/$coinId/ohlc?vs_currency=usd&days=$days"
+            val body = getJson(url) ?: return emptyList()
+            val arr = json.parseToJsonElement(body).jsonArray
+            arr.mapNotNull { row ->
+                val items = row.jsonArray
+                if (items.size < 5) return@mapNotNull null
+                val tsMs = items[0].jsonPrimitive.longOrNull ?: return@mapNotNull null
+                val o = items[1].jsonPrimitive.doubleOrNull ?: return@mapNotNull null
+                val h = items[2].jsonPrimitive.doubleOrNull ?: return@mapNotNull null
+                val l = items[3].jsonPrimitive.doubleOrNull ?: return@mapNotNull null
+                val c = items[4].jsonPrimitive.doubleOrNull ?: return@mapNotNull null
+                CandlePoint(tsMs / 1000L, o, h, l, c, 0.0)
+            }.sortedBy { it.timestampSec }.takeLast(42)
+        }.getOrDefault(emptyList())
+    }
+
     private fun parseOhlcvArray(arr: JsonArray): List<CandlePoint> {
         return arr.mapNotNull { row ->
             val items = row.jsonArray
@@ -436,78 +708,69 @@ class MarketRepository {
         }
     }
 
-    private fun expandMinuteTo15s(minuteCandles: List<CandlePoint>, spotPrice: Double): List<CandlePoint> {
-        val recent = minuteCandles.takeLast(12)
-        if (recent.isEmpty()) return emptyList()
-        val expanded = mutableListOf<CandlePoint>()
-        for (candle in recent) {
-            val step = (candle.close - candle.open) / 4.0
-            for (q in 0 until 4) {
-                val o = candle.open + step * q
-                val c = if (q == 3) candle.close else candle.open + step * (q + 1)
-                val wiggle = abs(candle.high - candle.low) * 0.18
-                expanded += CandlePoint(
-                    timestampSec = candle.timestampSec + q * 15L,
-                    open = o,
-                    high = maxOf(o, c) + wiggle,
-                    low = max(minOf(o, c) - wiggle, 1e-12),
-                    close = c,
-                    volume = candle.volume / 4.0
+    private fun recordLiveTick(tokenId: String, spotPrice: Double) {
+        if (spotPrice <= 0.0) return
+        val nowBucket = (System.currentTimeMillis() / 1000L / 15L) * 15L
+        val buffer = liveTickCandles.getOrPut(tokenId) { mutableListOf() }
+        synchronized(buffer) {
+            val last = buffer.lastOrNull()
+            if (last != null && last.timestampSec == nowBucket) {
+                buffer[buffer.lastIndex] = last.copy(
+                    high = maxOf(last.high, spotPrice),
+                    low = minOf(last.low, spotPrice),
+                    close = spotPrice
                 )
+            } else {
+                val open = last?.close ?: spotPrice
+                buffer += CandlePoint(
+                    timestampSec = nowBucket,
+                    open = open,
+                    high = maxOf(open, spotPrice),
+                    low = minOf(open, spotPrice),
+                    close = spotPrice,
+                    volume = 0.0
+                )
+                if (buffer.size > 40) buffer.removeAt(0)
             }
         }
-        if (expanded.isNotEmpty() && spotPrice > 0.0) {
-            val last = expanded.last()
-            expanded[expanded.lastIndex] = last.copy(
-                close = spotPrice,
-                high = maxOf(last.high, spotPrice),
-                low = minOf(last.low, spotPrice)
-            )
-        }
-        return expanded.takeLast(40)
     }
 
-    fun generateCandles(
-        spotPrice: Double,
-        change24hPct: Double,
-        timeframe: ChartTimeframe,
-        seedKey: String
+    private fun mergeWithLiveTicks(
+        tokenId: String,
+        baseCandles: List<CandlePoint>,
+        spotPrice: Double
     ): List<CandlePoint> {
-        val safeSpot = max(spotPrice, 1e-8)
-        val count = 38
-        val nowSec = System.currentTimeMillis() / 1000L
-        val seed = abs(seedKey.hashCode()) + timeframe.seconds
-        val volatility = when (timeframe) {
-            ChartTimeframe.T15S -> 0.0045
-            ChartTimeframe.T1M -> 0.008
-            ChartTimeframe.T5M -> 0.014
-            ChartTimeframe.T15M -> 0.022
-            ChartTimeframe.T1H -> 0.036
-            ChartTimeframe.T4H -> 0.055
-            ChartTimeframe.T1D -> 0.085
+        val ticks = liveTickCandles[tokenId]?.toList().orEmpty()
+        if (ticks.isEmpty()) {
+            if (baseCandles.isNotEmpty() && spotPrice > 0.0) {
+                val last = baseCandles.last()
+                return baseCandles.dropLast(1) + last.copy(
+                    high = maxOf(last.high, spotPrice),
+                    low = minOf(last.low, spotPrice),
+                    close = spotPrice
+                )
+            }
+            return baseCandles
         }
-        val trendBias = (change24hPct / 100.0).coerceIn(-0.25, 0.25) / count
-        val prices = MutableList(count + 1) { safeSpot }
-        for (i in count - 1 downTo 0) {
-            val wave = sin((i + seed % 17) * 0.63) * 0.55 + sin((i * 1.47) + (seed % 11)) * 0.45
-            val stepPct = wave * volatility + trendBias
-            prices[i] = max(prices[i + 1] / (1.0 + stepPct), 1e-9)
-        }
-        return (0 until count).map { idx ->
-            val o = prices[idx]
-            val c = if (idx == count - 1) safeSpot else prices[idx + 1]
-            val wickSpan = max(abs(c - o) * 0.85, o * volatility * 0.42)
-            val h = maxOf(o, c) + wickSpan * (0.4 + 0.6 * abs(sin((idx + seed) * 0.9)))
-            val l = max(minOf(o, c) - wickSpan * (0.4 + 0.6 * abs(sin((idx + seed) * 1.3))), 1e-9)
-            val vol = (1000.0 + abs(c - o) / safeSpot * 180_000.0) * (0.6 + abs(sin(idx * 0.7)))
-            CandlePoint(
-                timestampSec = nowSec - (count - idx) * timeframe.seconds.toLong(),
-                open = o,
-                high = h,
-                low = l,
-                close = c,
-                volume = vol
-            )
+        val firstTickTs = ticks.first().timestampSec
+        val historical = baseCandles.filter { it.timestampSec < firstTickTs }
+        return (historical + ticks).takeLast(42)
+    }
+
+    private fun inferSolanaCategoryLabel(id: String, symbol: String, name: String): String {
+        val hay = "$id $symbol $name".lowercase()
+        return when {
+            hay.contains("bonk") || hay.contains("wif") || hay.contains("popcat") ||
+                hay.contains("samo") || hay.contains("fart") || hay.contains("pnut") ||
+                hay.contains("pengu") || hay.contains("meme") -> "Memes"
+            hay.contains("jito") || hay.contains("msol") || hay.contains("bsol") ||
+                hay.contains("staked") -> "Liquid Staking"
+            hay.contains("render") || hay.contains("helium") || hay.contains("hnt") ||
+                hay.contains("hivemapper") || hay.contains("io.net") -> "DePIN"
+            hay.contains("nosana") || hay.contains("ai16z") || hay.contains("griffain") ||
+                hay.contains("virtual") || hay.contains("ai") -> "Solana AI"
+            hay.contains("atlas") || hay.contains("gmt") || hay.contains("aurory") -> "Gaming"
+            else -> "DeFi"
         }
     }
 

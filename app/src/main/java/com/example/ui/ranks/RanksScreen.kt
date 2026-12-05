@@ -39,12 +39,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.solana.SolanaDevnetManager
 import com.example.domain.model.LeaderboardEntry
 import com.example.domain.model.LeaderboardPeriod
 import com.example.domain.model.Milestone
 import com.example.ui.PocketDexUiState
+import com.example.ui.components.CoinGeckoAttributionBadge
 import com.example.ui.components.Formatters
 import com.example.ui.components.Icon3DTrophy
 import com.example.ui.components.ModernTopBar
@@ -69,8 +71,9 @@ fun RanksScreen(
     onOpenWallet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedSegment by remember { mutableIntStateOf(0) } // 0 = Milestones, 1 = Leaderboard
+    var selectedSegment by remember { mutableIntStateOf(0) } // 0 = Live DEX Flow, 1 = Milestones
     val context = LocalContext.current
+    val activeSymbol = uiState.activeToken?.symbol ?: "Pool"
 
     Column(
         modifier = modifier
@@ -79,13 +82,12 @@ fun RanksScreen(
             .testTag("ranks_screen")
     ) {
         ModernTopBar(
-            title = "Milestones & Ranks",
-            subtitle = "Streak: ${uiState.snapshot.winStreak} • Best: ${uiState.snapshot.bestWinStreak} • Max DD: ${String.format("%.1f%%", uiState.snapshot.maxDrawdownPct)}",
+            title = "On-Chain Tape & Badges",
+            subtitle = "Real $activeSymbol DEX traders & verified Memo attestations",
             walletState = uiState.walletState,
             onWalletClick = onOpenWallet
         )
 
-        // Segmented Switcher: Milestones | Leaderboard
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -95,7 +97,7 @@ fun RanksScreen(
                 .border(1.dp, DarkCardBorder, RoundedCornerShape(14.dp))
                 .padding(4.dp)
         ) {
-            listOf("Milestones", "Leaderboard").forEachIndexed { idx, label ->
+            listOf("On-Chain Flow", "Milestones").forEachIndexed { idx, label ->
                 val active = selectedSegment == idx
                 Box(
                     modifier = Modifier
@@ -119,31 +121,6 @@ fun RanksScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         if (selectedSegment == 0) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(uiState.milestones, key = { it.id }) { milestone ->
-                    MilestoneCard(
-                        milestone = milestone,
-                        isWalletBusy = uiState.walletState.isBusy,
-                        onClaimClick = { onClaimMilestone(milestone) },
-                        onOpenExplorer = { sig ->
-                            val url = SolanaDevnetManager.explorerTxUrl(sig)
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                        }
-                    )
-                }
-                item {
-                    Spacer(
-                        modifier = Modifier
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .height(92.dp)
-                    )
-                }
-            }
-        } else {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
@@ -166,7 +143,7 @@ fun RanksScreen(
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = "${period.label} USDC",
+                                text = period.label,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (active) DarkCanvas else TextSecondary
                             )
@@ -174,15 +151,57 @@ fun RanksScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    CoinGeckoAttributionBadge(includeGeckoTerminal = true)
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(uiState.leaderboardEntries, key = { "${it.rank}_${it.handle}" }) { entry ->
-                        LeaderboardRowCard(entry)
+                    if (uiState.leaderboardEntries.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(DarkSurface)
+                                    .border(1.dp, DarkCardBorder, RoundedCornerShape(16.dp))
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Fetching live on-chain Solana swaps for $activeSymbol from GeckoTerminal…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        items(uiState.leaderboardEntries, key = { "${it.rank}_${it.lastTxHash}_${it.walletFull}" }) { entry ->
+                            LeaderboardRowCard(
+                                entry = entry,
+                                onOpenExplorer = {
+                                    if (entry.lastTxExplorerUrl.isNotBlank()) {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(entry.lastTxExplorerUrl))
+                                            )
+                                        }
+                                    }
+                                }
+                            )
+                        }
                     }
                     item {
                         Spacer(
@@ -191,6 +210,31 @@ fun RanksScreen(
                                 .height(92.dp)
                         )
                     }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(uiState.milestones, key = { it.id }) { milestone ->
+                    MilestoneCard(
+                        milestone = milestone,
+                        isWalletBusy = uiState.walletState.isBusy,
+                        onClaimClick = { onClaimMilestone(milestone) },
+                        onOpenExplorer = { sig ->
+                            val url = SolanaDevnetManager.explorerTxUrl(sig, uiState.walletState.cluster)
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                        }
+                    )
+                }
+                item {
+                    Spacer(
+                        modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .height(92.dp)
+                    )
                 }
             }
         }
@@ -244,7 +288,7 @@ private fun MilestoneCard(
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "+${milestone.rewardSol} SOL",
+                text = "MEMO",
                 style = MaterialTheme.typography.labelMedium,
                 color = SolanaTeal,
                 modifier = Modifier
@@ -281,7 +325,7 @@ private fun MilestoneCard(
                         onClick = { onOpenExplorer(milestone.claimTxSignature) },
                         modifier = Modifier.height(40.dp)
                     ) {
-                        Text("Claimed • Explorer", color = PositiveGreen, style = MaterialTheme.typography.labelMedium)
+                        Text("Attested • Explorer", color = PositiveGreen, style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 milestone.isUnlocked -> {
@@ -294,7 +338,7 @@ private fun MilestoneCard(
                             .testTag("claim_milestone_${milestone.id}")
                     ) {
                         Text(
-                            text = if (isWalletBusy) "Signing…" else "Claim Reward (Devnet)",
+                            text = if (isWalletBusy) "Signing…" else "Attest On-Chain",
                             color = DarkCanvas,
                             style = MaterialTheme.typography.labelMedium
                         )
@@ -313,8 +357,11 @@ private fun MilestoneCard(
 }
 
 @Composable
-private fun LeaderboardRowCard(entry: LeaderboardEntry) {
-    val returnColor = if (entry.returnPct >= 0) PositiveGreen else NegativeRed
+private fun LeaderboardRowCard(
+    entry: LeaderboardEntry,
+    onOpenExplorer: () -> Unit
+) {
+    val flowColor = if (entry.netFlowUsd >= 0) PositiveGreen else NegativeRed
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -325,6 +372,7 @@ private fun LeaderboardRowCard(entry: LeaderboardEntry) {
                 color = if (entry.isCurrentUser) SolanaCyan else DarkCardBorder,
                 shape = RoundedCornerShape(16.dp)
             )
+            .clickable(onClick = onOpenExplorer)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -358,7 +406,7 @@ private fun LeaderboardRowCard(entry: LeaderboardEntry) {
                     color = if (entry.isCurrentUser) SolanaCyan else TextPrimary
                 )
                 Text(
-                    text = "Win ${String.format("%.0f%%", entry.winRatePct)} • Max DD ${String.format("%.1f%%", entry.maxDrawdownPct)}",
+                    text = "${entry.buyCount}B / ${entry.sellCount}S • ${entry.tradeCount} txs • Explorer ↗",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -367,15 +415,15 @@ private fun LeaderboardRowCard(entry: LeaderboardEntry) {
 
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = Formatters.formatSignedPct(entry.returnPct),
+                text = Formatters.formatCompactUsd(entry.volumeUsd),
                 style = MaterialTheme.typography.titleSmall,
-                color = returnColor,
+                color = SolanaGold,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "${Formatters.formatSignedUsdc(entry.netPnlUsdc)} USDC",
+                text = "Flow ${Formatters.formatSignedUsdc(entry.netFlowUsd)}",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary
+                color = flowColor
             )
         }
     }

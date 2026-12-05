@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -43,9 +44,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.domain.model.ChartTimeframe
+import com.example.domain.model.RiskConfig
 import com.example.domain.model.WalletState
 import com.example.ui.components.Formatters
 import com.example.ui.theme.NegativeRed
@@ -57,14 +62,13 @@ import com.example.ui.theme.RetroHardwareButtonBevel
 import com.example.ui.theme.RetroHardwareButtonFace
 import com.example.ui.theme.RetroHardwareButtonTop
 import com.example.ui.theme.RetroTypography
+import com.example.ui.theme.SolanaGold
 import com.example.ui.theme.SolanaTeal
+import kotlin.math.roundToInt
 
 /**
- * Lower tactile console deck strictly matching the blue-pen diagram:
- * - Left: Spoked Rotary Timeframe Dial (15s - 1d)
- * - Middle-upper: Buy & Sell hardware buttons with check glyphs
- * - Middle-lower: Small circular Audio toggle + wide Connect/Connected wallet button
- * - Right: Vertical stacked circular Up (↑) and Down (↓) USDC trade-size buttons
+ * Compact lower tactile console deck sized to fit cleanly below the 70%+ graph display
+ * with minimal wasted vertical padding beneath CONNECT WALLET.
  */
 @Composable
 fun ArcadeActionDeck(
@@ -73,12 +77,14 @@ fun ArcadeActionDeck(
     audioEnabled: Boolean,
     isBottomNavVisible: Boolean,
     walletState: WalletState,
+    riskConfig: RiskConfig = RiskConfig(),
     onSelectTimeframe: (ChartTimeframe) -> Unit,
     onBuyClick: () -> Unit,
     onSellClick: () -> Unit,
     onOrderSizeUp: () -> Unit,
     onOrderSizeDown: () -> Unit,
     onToggleAudio: () -> Unit,
+    onOpenRiskSheet: () -> Unit = {},
     onWalletButtonClick: () -> Unit,
     onToggleBottomNav: () -> Unit,
     modifier: Modifier = Modifier
@@ -88,10 +94,10 @@ fun ArcadeActionDeck(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Main upper console row: Rotary Dial (Left) | Buy & Sell (Center) | Up & Down Circles (Right)
+        // Upper hardware row: Rotary Dial (Left) | Buy, Sell & SL/TP Risk Strip (Center) | Up/Down Steppers (Right)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -99,14 +105,12 @@ fun ArcadeActionDeck(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left: Rotary Timeframe Dial
             RotaryTimeframeDial(
                 selectedTimeframe = selectedTimeframe,
                 onTimeframeSelected = onSelectTimeframe,
-                dialSize = 104.dp
+                dialSize = 74.dp
             )
 
-            // Middle: Buy & Sell side-by-side + small circular Audio toggle tucked below Sell
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -140,27 +144,70 @@ fun ArcadeActionDeck(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-                // Small circular toggle below Sell (from blue-pen sketch) + active size pill
+                // Middle strip: Order size + SL/TP Risk Management button + Audio toggle
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "$${Formatters.formatUsdcWhole(selectedOrderUsdc)} USDC",
+                        text = "$${Formatters.formatUsdcWhole(selectedOrderUsdc)}",
                         style = RetroTypography.dialTickLabel,
+                        fontWeight = FontWeight.Bold,
                         color = RetroConsoleInk,
-                        modifier = Modifier.padding(start = 4.dp)
+                        maxLines = 1
                     )
+
+                    // Risk Management (SL / TP) Hardware Pill
+                    val riskInteraction = remember { MutableInteractionSource() }
+                    Row(
+                        modifier = Modifier
+                            .testTag("risk_management_button")
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (riskConfig.enabled) RetroConsoleInk else RetroHardwareButtonTop)
+                            .border(1.5.dp, RetroConsoleInk, RoundedCornerShape(8.dp))
+                            .clickable(
+                                interactionSource = riskInteraction,
+                                indication = null
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenRiskSheet()
+                            }
+                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = "Configure Stop Loss and Take Profit",
+                            tint = if (riskConfig.enabled) SolanaGold else RetroConsoleInk,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = if (riskConfig.enabled) {
+                                "SL-${riskConfig.stopLossPct.roundToInt()}% TP+${riskConfig.takeProfitPct.roundToInt()}%"
+                            } else {
+                                "SL / TP"
+                            },
+                            style = RetroTypography.dialTickLabel,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (riskConfig.enabled) SolanaGold else RetroConsoleInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
                     val audioInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .testTag("deck_audio_toggle")
                             .minimumInteractiveComponentSize()
-                            .size(44.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -171,7 +218,7 @@ fun ArcadeActionDeck(
                                     }
                                 )
                             )
-                            .border(2.dp, RetroConsoleInk, CircleShape)
+                            .border(1.5.dp, RetroConsoleInk, CircleShape)
                             .clickable(
                                 interactionSource = audioInteraction,
                                 indication = null
@@ -185,16 +232,16 @@ fun ArcadeActionDeck(
                             imageVector = if (audioEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                             contentDescription = if (audioEnabled) "Mute deck audio" else "Unmute deck audio",
                             tint = if (audioEnabled) SolanaTeal else Color(0xFF9CA3AF),
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
             }
 
-            // Right: Two stacked circular ↑ and ↓ trade-size step buttons
+            // Right: Two compact stacked circular ↑ and ↓ trade-size step buttons
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 CircularDirectionButton(
                     icon = Icons.Default.ArrowUpward,
@@ -221,8 +268,8 @@ fun ArcadeActionDeck(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 10.dp, vertical = 1.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isBottomNavVisible) {
@@ -266,35 +313,35 @@ private fun HardwareActionButton(
         Text(
             text = label.uppercase(),
             style = RetroTypography.hardwareButtonLabel,
+            fontSize = 11.sp,
             color = RetroConsoleInk
         )
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(2.dp))
         Box(
             modifier = Modifier
                 .testTag(testTag)
+                .minimumInteractiveComponentSize()
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(38.dp)
         ) {
-            // Bevel shadow base
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .offset(y = 3.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .offset(y = 2.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(RetroHardwareButtonBevel)
             )
-            // Tactile button top
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .offset(y = pressOffset)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(RetroHardwareButtonTop, RetroHardwareButtonFace)
                         )
                     )
-                    .border(2.dp, RetroConsoleInk, RoundedCornerShape(10.dp))
+                    .border(2.dp, RetroConsoleInk, RoundedCornerShape(8.dp))
                     .clickable(
                         interactionSource = interactionSource,
                         indication = null,
@@ -302,17 +349,12 @@ private fun HardwareActionButton(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = label,
-                        tint = accentColor,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = label,
+                    tint = accentColor,
+                    modifier = Modifier.size(19.dp)
+                )
             }
         }
     }
@@ -333,7 +375,7 @@ private fun CircularDirectionButton(
         modifier = Modifier
             .testTag(testTag)
             .minimumInteractiveComponentSize()
-            .size(50.dp)
+            .size(38.dp)
     ) {
         Canvas(modifier = Modifier.fillMaxSize().offset(y = 2.dp)) {
             drawCircle(color = RetroHardwareButtonBevel)
@@ -360,7 +402,7 @@ private fun CircularDirectionButton(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = RetroConsoleInk,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -377,6 +419,7 @@ private fun WalletHardwareButton(
 
     val buttonText = when {
         walletState.isBusy -> "CONNECTING…"
+        walletState.isConnected && walletState.isReadOnly -> "WATCHING • ${walletState.shortAddress}"
         walletState.isConnected -> "CONNECTED • ${walletState.shortAddress}"
         else -> "CONNECT WALLET"
     }
@@ -384,27 +427,28 @@ private fun WalletHardwareButton(
     Box(
         modifier = Modifier
             .testTag("deck_connect_wallet_button")
+            .minimumInteractiveComponentSize()
             .fillMaxWidth()
-            .height(48.dp)
+            .height(38.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .offset(y = 3.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .offset(y = 2.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .background(RetroHardwareButtonBevel)
         )
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .offset(y = pressOffset)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(RetroHardwareButtonTop, RetroHardwareButtonFace)
                     )
                 )
-                .border(2.dp, RetroConsoleInk, RoundedCornerShape(10.dp))
+                .border(2.dp, RetroConsoleInk, RoundedCornerShape(8.dp))
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -415,19 +459,22 @@ private fun WalletHardwareButton(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 12.dp)
+                modifier = Modifier.padding(horizontal = 10.dp)
             ) {
-                Canvas(modifier = Modifier.size(10.dp)) {
+                Canvas(modifier = Modifier.size(9.dp)) {
                     drawCircle(
                         color = if (walletState.isConnected) PositiveGreen else RetroConsoleInk
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = buttonText,
                     style = RetroTypography.hardwareButtonLabel,
+                    fontSize = 11.5.sp,
                     color = RetroConsoleInk,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -447,23 +494,23 @@ private fun NavVisibilityHardwareButton(
         modifier = Modifier
             .testTag(if (isNavVisible) "hide_bottom_nav_button" else "show_bottom_nav_inline_button")
             .minimumInteractiveComponentSize()
-            .width(86.dp)
-            .height(48.dp)
+            .width(76.dp)
+            .height(38.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .offset(y = 3.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .offset(y = 2.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .background(RetroHardwareButtonBevel)
         )
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .offset(y = pressOffset)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(RetroConsoleInk)
-                .border(2.dp, RetroConsoleInk, RoundedCornerShape(10.dp))
+                .border(2.dp, RetroConsoleInk, RoundedCornerShape(8.dp))
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -474,13 +521,13 @@ private fun NavVisibilityHardwareButton(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 6.dp)
+                modifier = Modifier.padding(horizontal = 4.dp)
             ) {
                 Icon(
                     imageVector = if (isNavVisible) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
                     contentDescription = if (isNavVisible) "Hide bottom navigation" else "Show bottom navigation",
                     tint = RetroHardwareButtonTop,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(2.dp))
                 Text(

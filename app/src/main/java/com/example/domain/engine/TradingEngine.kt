@@ -295,4 +295,65 @@ object TradingEngine {
             )
         )
     }
+
+    fun evaluateOnChainMilestones(
+        walletState: com.example.domain.model.WalletState,
+        snapshot: PaperAccountSnapshot
+    ): List<Milestone> {
+        val claimedMap = snapshot.claimedMilestoneSignatures
+        val confirmedTxCount = walletState.recentTxs.count { it.isSuccess }.toDouble()
+        val executedSwapCount = snapshot.tradeHistory.count { !it.devnetTxSignature.isNullOrBlank() }.toDouble()
+        val hasUsdc = walletState.usdcBalance >= 1.0
+
+        return listOf(
+            Milestone(
+                id = "smart_wallet_connected",
+                title = "Smart Wallet Linked",
+                description = "Authorize a real Solana wallet via Mobile Wallet Adapter / Seeker Connect.",
+                currentValue = if (walletState.canSignTransactions) 1.0 else 0.0,
+                targetValue = 1.0,
+                unitLabel = "wallet",
+                rewardSol = 0.0,
+                isUnlocked = walletState.canSignTransactions,
+                isClaimed = claimedMap.containsKey("smart_wallet_connected"),
+                claimTxSignature = claimedMap["smart_wallet_connected"]
+            ),
+            Milestone(
+                id = "onchain_usdc_holder",
+                title = "SPL USDC Liquidity",
+                description = "Hold at least 1.00 real SPL USDC in your connected Solana wallet.",
+                currentValue = walletState.usdcBalance.coerceIn(0.0, 1.0),
+                targetValue = 1.0,
+                unitLabel = "USDC",
+                rewardSol = 0.0,
+                isUnlocked = hasUsdc,
+                isClaimed = claimedMap.containsKey("onchain_usdc_holder"),
+                claimTxSignature = claimedMap["onchain_usdc_holder"]
+            ),
+            Milestone(
+                id = "first_onchain_swap",
+                title = "Live Program Execution",
+                description = "Sign and confirm at least 1 real Solana swap or order transaction from PocketDEX.",
+                currentValue = executedSwapCount.coerceAtMost(1.0),
+                targetValue = 1.0,
+                unitLabel = "txs",
+                rewardSol = 0.0,
+                isUnlocked = executedSwapCount >= 1.0,
+                isClaimed = claimedMap.containsKey("first_onchain_swap"),
+                claimTxSignature = claimedMap["first_onchain_swap"]
+            ),
+            Milestone(
+                id = "onchain_explorer_veteran",
+                title = "On-Chain Tape Veteran",
+                description = "Maintain at least 5 confirmed transactions on your active Solana wallet.",
+                currentValue = confirmedTxCount.coerceAtMost(5.0),
+                targetValue = 5.0,
+                unitLabel = "confirmed",
+                rewardSol = 0.0,
+                isUnlocked = confirmedTxCount >= 5.0,
+                isClaimed = claimedMap.containsKey("onchain_explorer_veteran"),
+                claimTxSignature = claimedMap["onchain_explorer_veteran"]
+            )
+        )
+    }
 }

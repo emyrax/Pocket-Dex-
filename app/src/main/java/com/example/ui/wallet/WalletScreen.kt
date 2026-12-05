@@ -1,8 +1,12 @@
 package com.example.ui.wallet
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,11 +40,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.solana.SolanaDevnetManager
+import com.example.domain.model.SolanaCluster
 import com.example.ui.PocketDexUiState
+import com.example.ui.components.CoinGeckoAttributionBadge
+import com.example.ui.components.Formatters
 import com.example.ui.components.Icon3DSolanaBadge
-import com.example.ui.components.Icon3DUsdcCoin
+import com.example.ui.components.PocketDexMascotLogo
 import com.example.ui.theme.DarkCanvas
 import com.example.ui.theme.DarkCardBorder
 import com.example.ui.theme.DarkSurface
@@ -59,14 +69,20 @@ fun WalletScreen(
     uiState: PocketDexUiState,
     onBack: () -> Unit,
     onConnectWallet: () -> Unit,
+    onConnectWatchWallet: (String) -> Unit,
     onDisconnectWallet: () -> Unit,
+    onSwitchCluster: (SolanaCluster) -> Unit,
     onRefreshBalance: () -> Unit,
     onRequestDevnetAirdrop: () -> Unit,
-    onDepositPaperUsdc: () -> Unit,
-    onSaveProxyUrl: (String) -> Unit,
-    onResetPaperAccount: () -> Unit,
+    onSaveEndpoints: (rpcUrl: String, proxyUrl: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val wallet = uiState.walletState
+    var watchAddressInput by remember { mutableStateOf("") }
+    var rpcInput by remember(uiState.snapshot.customRpcUrl) {
+        mutableStateOf(uiState.snapshot.customRpcUrl)
+    }
     var proxyInput by remember(uiState.snapshot.proxyBaseUrl) {
         mutableStateOf(uiState.snapshot.proxyBaseUrl)
     }
@@ -92,14 +108,16 @@ fun WalletScreen(
                 )
             }
             Spacer(modifier = Modifier.width(4.dp))
+            PocketDexMascotLogo(size = 38.dp)
+            Spacer(modifier = Modifier.width(10.dp))
             Column {
                 Text(
-                    text = "Wallet & Settings",
+                    text = "Smart Wallet & Contracts",
                     style = MaterialTheme.typography.headlineMedium,
                     color = TextPrimary
                 )
                 Text(
-                    text = "Solana Devnet MWA / Seeker Connect & CoinGecko Proxy",
+                    text = "MWA 2.1 / Seeker Connect, SNS & Solana Programs",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -111,7 +129,60 @@ fun WalletScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // MWA / Seeker Wallet Card
+            // Cluster Switcher
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(DarkSurface)
+                        .border(1.dp, DarkCardBorder, RoundedCornerShape(18.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Solana Network Cluster",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SolanaCluster.entries.forEach { cluster ->
+                            val selected = wallet.cluster == cluster
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) SolanaCyan else DarkSurfaceElevated)
+                                    .border(
+                                        1.dp,
+                                        if (selected) SolanaCyan else DarkCardBorder,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { onSwitchCluster(cluster) }
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = cluster.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) DarkCanvas else TextPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = wallet.walletAvailabilityLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SolanaTeal
+                    )
+                }
+            }
+
+            // Smart Wallet MWA / Seeker Connection Card
             item {
                 Column(
                     modifier = Modifier
@@ -127,34 +198,54 @@ fun WalletScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (uiState.walletState.isConnected) "Solana Devnet Connected" else "No Wallet Connected",
+                                text = when {
+                                    wallet.canSignTransactions -> "${wallet.walletName ?: "Smart Wallet"} (${wallet.cluster.label})"
+                                    wallet.isConnected -> "Watching ${wallet.walletName ?: "Address"}"
+                                    else -> "No Smart Wallet Connected"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
-                                color = if (uiState.walletState.isConnected) PositiveGreen else TextPrimary
+                                color = if (wallet.isConnected) PositiveGreen else TextPrimary
                             )
                             Text(
-                                text = uiState.walletState.publicKeyBase58 ?: "Connect Phantom, Solflare, or Seeker Seed Vault",
+                                text = wallet.publicKeyBase58
+                                    ?: "Connect Phantom, Solflare, Backpack, or Seeker Seed Vault",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
                         }
                     }
 
-                    if (uiState.walletState.isConnected) {
-                        Row(
+                    if (wallet.isConnected) {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(DarkSurfaceElevated)
                                 .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("Devnet SOL Balance", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                            Text(
-                                text = String.format("%.4f SOL", uiState.walletState.devnetSolBalance),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = SolanaTeal
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("${wallet.cluster.label} SOL", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                                Text(
+                                    text = String.format("%.4f SOL", wallet.devnetSolBalance),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = SolanaTeal
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("SPL USDC", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                                Text(
+                                    text = Formatters.formatUsdc(wallet.usdcBalance),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = SolanaGold
+                                )
+                            }
                         }
 
                         Row(
@@ -165,15 +256,31 @@ fun WalletScreen(
                                 onClick = onRefreshBalance,
                                 modifier = Modifier.weight(1f).height(48.dp)
                             ) {
-                                Text("Refresh SOL", color = SolanaCyan)
+                                Text("Sync RPC", color = SolanaCyan)
                             }
-                            Button(
-                                onClick = onRequestDevnetAirdrop,
-                                enabled = !uiState.walletState.isBusy,
-                                colors = ButtonDefaults.buttonColors(containerColor = SolanaCyan),
-                                modifier = Modifier.weight(1f).height(48.dp)
-                            ) {
-                                Text("1 SOL Airdrop", color = DarkCanvas)
+                            if (wallet.cluster == SolanaCluster.DEVNET) {
+                                Button(
+                                    onClick = onRequestDevnetAirdrop,
+                                    enabled = !wallet.isBusy,
+                                    colors = ButtonDefaults.buttonColors(containerColor = SolanaCyan),
+                                    modifier = Modifier.weight(1f).height(48.dp)
+                                ) {
+                                    Text("1 SOL Airdrop", color = DarkCanvas)
+                                }
+                            } else if (wallet.publicKeyBase58 != null) {
+                                Button(
+                                    onClick = {
+                                        val url = SolanaDevnetManager.explorerAddressUrl(
+                                            wallet.publicKeyBase58,
+                                            wallet.cluster
+                                        )
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = SolanaCyan),
+                                    modifier = Modifier.weight(1f).height(48.dp)
+                                ) {
+                                    Text("Explorer ↗", color = DarkCanvas)
+                                }
                             }
                         }
 
@@ -181,12 +288,14 @@ fun WalletScreen(
                             onClick = onDisconnectWallet,
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Text("Disconnect MWA Session", color = NegativeRed)
+                            Text("Disconnect Wallet", color = NegativeRed)
                         }
-                    } else {
+                    }
+
+                    if (!wallet.canSignTransactions) {
                         Button(
                             onClick = onConnectWallet,
-                            enabled = !uiState.walletState.isBusy,
+                            enabled = !wallet.isBusy,
                             colors = ButtonDefaults.buttonColors(containerColor = SolanaTeal),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -194,14 +303,14 @@ fun WalletScreen(
                                 .testTag("wallet_connect_mwa_button")
                         ) {
                             Text(
-                                text = if (uiState.walletState.isBusy) "Opening Wallet…" else "Connect with MWA / Seeker",
+                                text = if (wallet.isBusy) "Opening MWA Wallet…" else "Authorize MWA / Seeker Wallet",
                                 color = DarkCanvas,
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
                     }
 
-                    uiState.walletState.statusMessage?.let { status ->
+                    wallet.statusMessage?.let { status ->
                         Text(
                             text = status,
                             style = MaterialTheme.typography.bodySmall,
@@ -211,45 +320,137 @@ fun WalletScreen(
                 }
             }
 
-            // Paper USDC Faucet & Reset
+            // Solana Seeker Hardware (SGT) & SKR Ecosystem Card
             item {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .testTag("seeker_hardware_card")
                         .clip(RoundedCornerShape(18.dp))
                         .background(DarkSurface)
-                        .border(1.dp, DarkCardBorder, RoundedCornerShape(18.dp))
+                        .border(
+                            1.dp,
+                            if (wallet.hasSeekerGenesisToken) SolanaTeal.copy(alpha = 0.65f) else DarkCardBorder,
+                            RoundedCornerShape(18.dp)
+                        )
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon3DUsdcCoin(size = 28.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "Paper Trading Vault",
+                            text = "Solana Seeker & SKR Hardware",
                             style = MaterialTheme.typography.titleMedium,
                             color = TextPrimary
                         )
+                        Text(
+                            text = if (wallet.hasSeekerGenesisToken) "SGT VERIFIED" else if (wallet.isConnected) "STANDARD" else "UNCHECKED",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (wallet.hasSeekerGenesisToken) SolanaTeal else TextMuted,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(DarkSurfaceElevated)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
                     }
 
-                    Button(
-                        onClick = onDepositPaperUsdc,
-                        colors = ButtonDefaults.buttonColors(containerColor = SolanaGold),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(DarkSurfaceElevated)
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Deposit +2,500 Paper USDC", color = DarkCanvas)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Seeker Genesis Token (Token-2022)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary
+                            )
+                            Text(
+                                text = when {
+                                    wallet.hasSeekerGenesisToken && wallet.seekerGenesisMint != null ->
+                                        "Mint ${wallet.seekerGenesisMint.take(6)}…${wallet.seekerGenesisMint.takeLast(4)} • Verified"
+                                    wallet.isConnected ->
+                                        "No SGT member NFT in connected wallet"
+                                    else ->
+                                        "Connect wallet to verify Token-2022 Group"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (wallet.hasSeekerGenesisToken) PositiveGreen else TextMuted
+                            )
+                        }
+                        Text(
+                            text = "Group ↗",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SolanaCyan,
+                            modifier = Modifier
+                                .clickable {
+                                    val url = SolanaDevnetManager.explorerAddressUrl(
+                                        SolanaDevnetManager.SEEKER_GENESIS_GROUP_ADDRESS,
+                                        SolanaCluster.MAINNET_BETA
+                                    )
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
                     }
 
-                    OutlinedButton(
-                        onClick = onResetPaperAccount,
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(DarkSurfaceElevated)
+                            .clickable {
+                                val url = SolanaDevnetManager.explorerAddressUrl(
+                                    SolanaDevnetManager.SKR_MINT_ADDRESS,
+                                    SolanaCluster.MAINNET_BETA
+                                )
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            }
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Reset Paper Portfolio (10,000 USDC)", color = NegativeRed)
+                        Column {
+                            Text(
+                                text = "SKR Ecosystem Balance",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary
+                            )
+                            Text(
+                                text = if (wallet.isConnected) {
+                                    "${Formatters.formatTokenAmount(wallet.skrBalance)} SKR"
+                                } else {
+                                    "Connect wallet to inspect SKR"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = SolanaGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = "SKR Mint ↗",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SolanaCyan
+                        )
                     }
+
+                    Text(
+                        text = "dApp Store Ready: Hardware Seed Vault MWA 2.1.1 signing, zero bundled API secrets, and real-time SGT ownership attestation.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
                 }
             }
 
-            // CoinGecko Proxy Configuration
+            // Watch Any Solana Smart Wallet / .sol Domain (Bonfida SNS)
             item {
                 Column(
                     modifier = Modifier
@@ -261,19 +462,130 @@ fun WalletScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "CoinGecko Market Proxy (Optional)",
+                        text = "Inspect Smart Wallet or .sol Domain",
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Leave blank to use live public CoinGecko & GeckoTerminal APIs directly, or enter your Express/Vercel proxy base URL (/api/categories, /api/prices, /api/pools).",
+                        text = "Resolve any Bonfida .sol name or Base58 Squads/Phantom public key to load real on-chain SOL, SPL USDC, token holdings, and transactions.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
+                    OutlinedTextField(
+                        value = watchAddressInput,
+                        onValueChange = { watchAddressInput = it },
+                        placeholder = { Text("toly.sol or Solana public key", color = TextMuted) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = DarkSurfaceElevated,
+                            unfocusedContainerColor = DarkSurfaceElevated,
+                            focusedBorderColor = SolanaCyan,
+                            unfocusedBorderColor = DarkCardBorder,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = { onConnectWatchWallet(watchAddressInput) },
+                        enabled = !wallet.isBusy,
+                        colors = ButtonDefaults.buttonColors(containerColor = SolanaGold),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text("Load Live On-Chain Wallet", color = DarkCanvas)
+                    }
+                }
+            }
 
+            // Deployed Smart Contract Programs Registry
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(DarkSurface)
+                        .border(1.dp, DarkCardBorder, RoundedCornerShape(18.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Active Solana Smart Contract Programs",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    SolanaDevnetManager.DEPLOYED_SMART_CONTRACTS.forEach { prog ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(DarkSurfaceElevated)
+                                .clickable {
+                                    val url = SolanaDevnetManager.explorerAddressUrl(prog.programId, wallet.cluster)
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = prog.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = TextPrimary
+                                )
+                                Text(
+                                    text = prog.role,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                                Text(
+                                    text = "${prog.programId.take(8)}…${prog.programId.takeLast(6)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SolanaCyan
+                                )
+                            }
+                            Text("Explorer ↗", style = MaterialTheme.typography.labelSmall, color = SolanaTeal)
+                        }
+                    }
+                }
+            }
+
+            // RPC & CoinGecko Proxy Settings
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(DarkSurface)
+                        .border(1.dp, DarkCardBorder, RoundedCornerShape(18.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Solana RPC & CoinGecko Proxy",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    OutlinedTextField(
+                        value = rpcInput,
+                        onValueChange = { rpcInput = it },
+                        label = { Text("Custom Solana RPC URL (optional)") },
+                        placeholder = { Text(wallet.cluster.defaultRpcUrl, color = TextMuted) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = DarkSurfaceElevated,
+                            unfocusedContainerColor = DarkSurfaceElevated,
+                            focusedBorderColor = SolanaCyan,
+                            unfocusedBorderColor = DarkCardBorder,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     OutlinedTextField(
                         value = proxyInput,
                         onValueChange = { proxyInput = it },
+                        label = { Text("CoinGecko Proxy URL (optional)") },
                         placeholder = { Text("https://your-proxy.vercel.app", color = TextMuted) },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -286,14 +598,15 @@ fun WalletScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
-
                     Button(
-                        onClick = { onSaveProxyUrl(proxyInput) },
+                        onClick = { onSaveEndpoints(rpcInput, proxyInput) },
                         colors = ButtonDefaults.buttonColors(containerColor = SolanaCyan),
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
-                        Text("Save & Refresh Market Feed", color = DarkCanvas)
+                        Text("Save & Sync Live Data", color = DarkCanvas)
                     }
+
+                    CoinGeckoAttributionBadge(includeGeckoTerminal = true)
                 }
             }
 

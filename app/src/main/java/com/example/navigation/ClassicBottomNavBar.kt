@@ -81,13 +81,13 @@ fun ClassicBottomNavBar(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             color = CapsuleBlack,
             shape = RoundedCornerShape(50),
-            shadowElevation = 14.dp,
+            shadowElevation = 12.dp,
             tonalElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
@@ -96,7 +96,7 @@ fun ClassicBottomNavBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                    .padding(horizontal = 7.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -124,10 +124,10 @@ fun ClassicBottomNavBar(
                             .then(
                                 if (selected) {
                                     Modifier
-                                        .height(44.dp)
-                                        .padding(horizontal = 16.dp)
+                                        .height(40.dp)
+                                        .padding(horizontal = 14.dp)
                                 } else {
-                                    Modifier.size(44.dp)
+                                    Modifier.size(40.dp)
                                 }
                             ),
                         contentAlignment = Alignment.Center

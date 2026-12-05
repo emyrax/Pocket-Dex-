@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/pocketdex_launcher_fg_1796494396473"
+        android:drawable="@drawable/img_pocketdex_logo_1796502275576"
         android:gravity="center" />
 </layer-list>
