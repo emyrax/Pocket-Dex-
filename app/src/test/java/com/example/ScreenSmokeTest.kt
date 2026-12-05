@@ -80,6 +80,8 @@ class ScreenSmokeTest {
         ),
         selectedTokenId = "bonk",
         selectedTimeframe = ChartTimeframe.T15S,
+        customOrderUsdc = 150.0,
+        sellPercentOverride = 50.0,
         leaderboardPeriod = LeaderboardPeriod.VOLUME,
         walletState = com.example.domain.model.WalletState(
             isConnected = true,

@@ -106,7 +106,9 @@ fun UsdcChartViewport(
     marketErrorMessage: String?,
     markers: List<EnteredTradeMarker> = emptyList(),
     riskConfig: RiskConfig = RiskConfig(),
+    sellPercentOverride: Double? = null,
     onOpenPairSelector: () -> Unit,
+    onOpenRiskSheet: () -> Unit = {},
     onRetryFeed: () -> Unit,
     onClearMarkers: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -438,13 +440,19 @@ fun UsdcChartViewport(
                 style = RetroTypography.lcdMeta,
                 color = if (riskConfig.enabled) SolanaGold else SolanaCyan,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable(onClick = onOpenRiskSheet)
             )
+            val sizeLabel = if (sellPercentOverride != null) {
+                "$${Formatters.formatUsdcWhole(selectedOrderUsdc)}•S${sellPercentOverride.roundToInt()}%"
+            } else {
+                "$${Formatters.formatUsdcWhole(selectedOrderUsdc)}"
+            }
             Text(
-                text = "$${Formatters.formatUsdcWhole(selectedOrderUsdc)}",
+                text = sizeLabel,
                 style = RetroTypography.lcdMeta,
                 fontWeight = FontWeight.Bold,
-                color = SolanaTeal
+                color = if (sellPercentOverride != null) SolanaGold else SolanaTeal
             )
         }
     }

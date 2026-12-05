@@ -1,0 +1,13 @@
+{
+  "name": "pocketdex-coingecko-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-secret-in-APK CoinGecko Analyst/Pro & long-tail Solana Onchain proxy for PocketDEX Android.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

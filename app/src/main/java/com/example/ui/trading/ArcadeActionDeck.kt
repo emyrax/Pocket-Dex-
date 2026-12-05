@@ -74,6 +74,7 @@ import kotlin.math.roundToInt
 fun ArcadeActionDeck(
     selectedTimeframe: ChartTimeframe,
     selectedOrderUsdc: Double,
+    sellPercentOverride: Double? = null,
     audioEnabled: Boolean,
     isBottomNavVisible: Boolean,
     walletState: WalletState,
@@ -83,6 +84,7 @@ fun ArcadeActionDeck(
     onSellClick: () -> Unit,
     onOrderSizeUp: () -> Unit,
     onOrderSizeDown: () -> Unit,
+    onOpenSizeSheet: () -> Unit = {},
     onToggleAudio: () -> Unit,
     onOpenRiskSheet: () -> Unit = {},
     onWalletButtonClick: () -> Unit,
@@ -94,10 +96,10 @@ fun ArcadeActionDeck(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 10.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Upper hardware row: Rotary Dial (Left) | Buy, Sell & SL/TP Risk Strip (Center) | Up/Down Steppers (Right)
+        // Upper hardware row: Rotary Dial (Left) | Buy, Sell, Visual SL/TP & Trade Size (Center) | Up/Down Steppers (Right)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -108,19 +110,19 @@ fun ArcadeActionDeck(
             RotaryTimeframeDial(
                 selectedTimeframe = selectedTimeframe,
                 onTimeframeSelected = onSelectTimeframe,
-                dialSize = 74.dp
+                dialSize = 68.dp
             )
 
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)
                 ) {
                     HardwareActionButton(
                         label = "Buy",
@@ -146,29 +148,74 @@ fun ArcadeActionDeck(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Middle strip: Order size + SL/TP Risk Management button + Audio toggle
+                // Prominent Visual Row: Tappable Trade Size / Sell % + Larger Visual SL / TP Risk Switch + Audio
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "$${Formatters.formatUsdcWhole(selectedOrderUsdc)}",
-                        style = RetroTypography.dialTickLabel,
-                        fontWeight = FontWeight.Bold,
-                        color = RetroConsoleInk,
-                        maxLines = 1
-                    )
-
-                    // Risk Management (SL / TP) Hardware Pill
-                    val riskInteraction = remember { MutableInteractionSource() }
-                    Row(
+                    // Tappable Trade Size & Sell % Hardware Button
+                    val sizeInteraction = remember { MutableInteractionSource() }
+                    Column(
                         modifier = Modifier
+                            .weight(0.88f)
+                            .testTag("order_size_button")
+                            .minimumInteractiveComponentSize()
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(RetroHardwareButtonTop, RetroHardwareButtonFace)
+                                )
+                            )
+                            .border(2.dp, RetroConsoleInk, RoundedCornerShape(8.dp))
+                            .clickable(
+                                interactionSource = sizeInteraction,
+                                indication = null
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenSizeSheet()
+                            }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "$${Formatters.formatUsdcWhole(selectedOrderUsdc)}",
+                            style = RetroTypography.dialTickLabel,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = RetroConsoleInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = sellPercentOverride?.let { "SELL ${it.roundToInt()}%" } ?: "SIZE / %",
+                            style = RetroTypography.lcdMeta,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (sellPercentOverride != null) NegativeRed else Color(0xFF334155),
+                            maxLines = 1
+                        )
+                    }
+
+                    // Enlarged, High-Visibility Visual SL / TP Risk Management Button
+                    val riskInteraction = remember { MutableInteractionSource() }
+                    Column(
+                        modifier = Modifier
+                            .weight(1.38f)
                             .testTag("risk_management_button")
                             .minimumInteractiveComponentSize()
+                            .height(42.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (riskConfig.enabled) RetroConsoleInk else RetroHardwareButtonTop)
-                            .border(1.5.dp, RetroConsoleInk, RoundedCornerShape(8.dp))
+                            .background(
+                                if (riskConfig.enabled) RetroConsoleInk else Color(0xFF1A1E28)
+                            )
+                            .border(
+                                width = 2.dp,
+                                color = if (riskConfig.enabled) SolanaGold else RetroConsoleInk,
+                                shape = RoundedCornerShape(8.dp)
+                            )
                             .clickable(
                                 interactionSource = riskInteraction,
                                 indication = null
@@ -176,30 +223,72 @@ fun ArcadeActionDeck(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onOpenRiskSheet()
                             }
-                            .padding(horizontal = 7.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Shield,
-                            contentDescription = "Configure Stop Loss and Take Profit",
-                            tint = if (riskConfig.enabled) SolanaGold else RetroConsoleInk,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = if (riskConfig.enabled) {
-                                "SL-${riskConfig.stopLossPct.roundToInt()}% TP+${riskConfig.takeProfitPct.roundToInt()}%"
-                            } else {
-                                "SL / TP"
-                            },
-                            style = RetroTypography.dialTickLabel,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (riskConfig.enabled) SolanaGold else RetroConsoleInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Shield,
+                                contentDescription = "Configure Stop Loss and Take Profit",
+                                tint = if (riskConfig.enabled) SolanaGold else Color(0xFFFBBF24),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = if (riskConfig.enabled) "RISK ARMED" else "SET SL / TP",
+                                style = RetroTypography.dialTickLabel,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (riskConfig.enabled) SolanaGold else Color.White,
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        // Visual SL (Red) vs TP (Green) distance bar inside button
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(NegativeRed.copy(alpha = if (riskConfig.enabled) 0.90f else 0.35f))
+                                    .padding(horizontal = 2.dp, vertical = 1.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "SL-${riskConfig.stopLossPct.roundToInt()}%",
+                                    style = RetroTypography.lcdMeta,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(PositiveGreen.copy(alpha = if (riskConfig.enabled) 0.90f else 0.35f))
+                                    .padding(horizontal = 2.dp, vertical = 1.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "TP+${riskConfig.takeProfitPct.roundToInt()}%",
+                                    style = RetroTypography.lcdMeta,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = RetroConsoleInk,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
 
                     val audioInteraction = remember { MutableInteractionSource() }
@@ -232,7 +321,7 @@ fun ArcadeActionDeck(
                             imageVector = if (audioEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                             contentDescription = if (audioEnabled) "Mute deck audio" else "Unmute deck audio",
                             tint = if (audioEnabled) SolanaTeal else Color(0xFF9CA3AF),
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -241,7 +330,7 @@ fun ArcadeActionDeck(
             // Right: Two compact stacked circular ↑ and ↓ trade-size step buttons
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 CircularDirectionButton(
                     icon = Icons.Default.ArrowUpward,
@@ -268,7 +357,7 @@ fun ArcadeActionDeck(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 1.dp),
+                .padding(horizontal = 8.dp, vertical = 1.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

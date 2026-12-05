@@ -133,6 +133,8 @@ fun PocketDexAppRoot(
                         onSellClick = { viewModel.executeSell(activityResultSender) },
                         onOrderSizeUp = viewModel::stepOrderSizeUp,
                         onOrderSizeDown = viewModel::stepOrderSizeDown,
+                        onSetCustomOrderUsdc = viewModel::setCustomOrderUsdc,
+                        onSetSellPercent = viewModel::setSellPercentOverride,
                         onToggleAudio = viewModel::toggleMasterAudio,
                         onUpdateRiskConfig = viewModel::updateRiskConfig,
                         onClearMarkers = viewModel::clearActiveTokenMarkers,

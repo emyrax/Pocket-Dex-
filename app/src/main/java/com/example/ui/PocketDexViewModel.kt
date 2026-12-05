@@ -52,6 +52,8 @@ data class PocketDexUiState(
     val selectedTokenId: String = "",
     val selectedTimeframe: ChartTimeframe = ChartTimeframe.T15S,
     val selectedOrderSizeIndex: Int = 1, // $100 USDC default
+    val customOrderUsdc: Double? = null,
+    val sellPercentOverride: Double? = null,
     val activeCandles: List<CandlePoint> = emptyList(),
     val activeSwapQuote: SwapQuotePreview? = null,
     val poolLiveTrades: List<PoolTradeEntry> = emptyList(),
@@ -67,7 +69,7 @@ data class PocketDexUiState(
         get() = tokens.firstOrNull { it.id == selectedTokenId } ?: tokens.firstOrNull()
 
     val selectedOrderUsdc: Double
-        get() = TradingEngine.TRADE_SIZE_STEPS_USDC
+        get() = customOrderUsdc?.takeIf { it > 0.0 } ?: TradingEngine.TRADE_SIZE_STEPS_USDC
             .getOrElse(selectedOrderSizeIndex) { 100.0 }
 
     val marketPricesMap: Map<String, Double>
@@ -184,6 +186,8 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
     private val selectedTokenIdFlow = MutableStateFlow("")
     private val selectedTimeframeFlow = MutableStateFlow(ChartTimeframe.T15S)
     private val selectedOrderSizeIndexFlow = MutableStateFlow(1)
+    private val customOrderUsdcFlow = MutableStateFlow<Double?>(null)
+    private val sellPercentOverrideFlow = MutableStateFlow<Double?>(null)
     private val activeCandlesFlow = MutableStateFlow<List<CandlePoint>>(emptyList())
     private val activeSwapQuoteFlow = MutableStateFlow<SwapQuotePreview?>(null)
     private val poolLiveTradesFlow = MutableStateFlow<List<PoolTradeEntry>>(emptyList())
@@ -205,14 +209,22 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         MarketSelectionBundle(tokens, cats, tokenId, tf, candles)
     }
 
-    private val filterFlow = combine(
+    private val orderConfigFlow = combine(
         selectedOrderSizeIndexFlow,
+        customOrderUsdcFlow,
+        sellPercentOverrideFlow
+    ) { idx, customUsdc, sellPct ->
+        Triple(idx, customUsdc, sellPct)
+    }
+
+    private val filterFlow = combine(
+        orderConfigFlow,
         feedSourceFlow,
         isRefreshingFlow,
         selectedCategoryFlow,
         searchQueryFlow
-    ) { sizeIdx, source, refreshing, cat, query ->
-        FilterBundle(sizeIdx, source, refreshing, cat, query)
+    ) { orderCfg, source, refreshing, cat, query ->
+        FilterBundle(orderCfg.first, orderCfg.second, orderCfg.third, source, refreshing, cat, query)
     }
 
     private val liveOnChainDataFlow = combine(
@@ -241,6 +253,8 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
             selectedTokenId = market.tokenId,
             selectedTimeframe = market.timeframe,
             selectedOrderSizeIndex = filter.sizeIndex,
+            customOrderUsdc = filter.customOrderUsdc,
+            sellPercentOverride = filter.sellPercentOverride,
             activeCandles = market.candles,
             activeSwapQuote = live.quote,
             poolLiveTrades = live.poolTrades,
@@ -403,8 +417,9 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
 
         if (effectiveToken.poolAddress.isNotBlank()) {
             val trades = marketRepository.fetchPoolLiveTrades(
-                effectiveToken.poolAddress,
-                uiState.value.walletState.cluster
+                poolAddress = effectiveToken.poolAddress,
+                cluster = uiState.value.walletState.cluster,
+                proxyBaseUrl = proxyUrl
             )
             if (trades.isNotEmpty()) {
                 poolLiveTradesFlow.value = trades
@@ -431,10 +446,15 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun stepOrderSizeUp() {
-        val maxIdx = TradingEngine.TRADE_SIZE_STEPS_USDC.lastIndex
-        val next = (selectedOrderSizeIndexFlow.value + 1).coerceAtMost(maxIdx)
-        if (next != selectedOrderSizeIndexFlow.value) {
-            selectedOrderSizeIndexFlow.value = next
+        val currentUsdc = uiState.value.selectedOrderUsdc
+        val nextIdx = TradingEngine.TRADE_SIZE_STEPS_USDC.indexOfFirst { it > currentUsdc + 0.01 }
+        customOrderUsdcFlow.value = null
+        if (nextIdx >= 0) {
+            selectedOrderSizeIndexFlow.value = nextIdx
+            soundCueManager.playCue(SoundCueType.SIZE_STEP)
+            viewModelScope.launch { refreshJupiterQuotePreview() }
+        } else if (selectedOrderSizeIndexFlow.value != TradingEngine.TRADE_SIZE_STEPS_USDC.lastIndex) {
+            selectedOrderSizeIndexFlow.value = TradingEngine.TRADE_SIZE_STEPS_USDC.lastIndex
             soundCueManager.playCue(SoundCueType.SIZE_STEP)
             viewModelScope.launch { refreshJupiterQuotePreview() }
         } else {
@@ -443,14 +463,38 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun stepOrderSizeDown() {
-        val next = (selectedOrderSizeIndexFlow.value - 1).coerceAtLeast(0)
-        if (next != selectedOrderSizeIndexFlow.value) {
-            selectedOrderSizeIndexFlow.value = next
+        val currentUsdc = uiState.value.selectedOrderUsdc
+        val prevIdx = TradingEngine.TRADE_SIZE_STEPS_USDC.indexOfLast { it < currentUsdc - 0.01 }
+        customOrderUsdcFlow.value = null
+        if (prevIdx >= 0) {
+            selectedOrderSizeIndexFlow.value = prevIdx
+            soundCueManager.playCue(SoundCueType.SIZE_STEP)
+            viewModelScope.launch { refreshJupiterQuotePreview() }
+        } else if (selectedOrderSizeIndexFlow.value != 0) {
+            selectedOrderSizeIndexFlow.value = 0
             soundCueManager.playCue(SoundCueType.SIZE_STEP)
             viewModelScope.launch { refreshJupiterQuotePreview() }
         } else {
             soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
         }
+    }
+
+    fun setCustomOrderUsdc(amountUsdc: Double) {
+        val sanitized = amountUsdc.coerceIn(1.0, 250_000.0)
+        val matchedPreset = TradingEngine.TRADE_SIZE_STEPS_USDC.indexOfFirst { kotlin.math.abs(it - sanitized) < 0.01 }
+        if (matchedPreset >= 0) {
+            customOrderUsdcFlow.value = null
+            selectedOrderSizeIndexFlow.value = matchedPreset
+        } else {
+            customOrderUsdcFlow.value = sanitized
+        }
+        soundCueManager.playCue(SoundCueType.SIZE_STEP)
+        viewModelScope.launch { refreshJupiterQuotePreview() }
+    }
+
+    fun setSellPercentOverride(percent: Double?) {
+        sellPercentOverrideFlow.value = percent?.coerceIn(1.0, 100.0)
+        soundCueManager.playCue(SoundCueType.SIZE_STEP)
     }
 
     fun executeBuy(sender: ActivityResultSender?) {
@@ -685,13 +729,22 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                     return@launch
                 }
 
-                val rawToSell = if (closeEntireHolding || holding.usdcValue <= state.selectedOrderUsdc) {
-                    holding.rawAmount
-                } else {
-                    val fraction = (state.selectedOrderUsdc / holding.usdcValue).coerceIn(0.01, 1.0)
-                    val atomic = (holding.uiAmount * fraction * 10.0.pow(holding.decimals)).roundToLong()
-                        .coerceAtLeast(1L)
-                    atomic.toString()
+                val sellPct = state.sellPercentOverride
+                val rawToSell = when {
+                    closeEntireHolding || (sellPct != null && sellPct >= 99.9) -> holding.rawAmount
+                    sellPct != null -> {
+                        val fraction = (sellPct / 100.0).coerceIn(0.01, 1.0)
+                        val atomic = (holding.uiAmount * fraction * 10.0.pow(holding.decimals)).roundToLong()
+                            .coerceAtLeast(1L)
+                        atomic.toString()
+                    }
+                    holding.usdcValue <= state.selectedOrderUsdc -> holding.rawAmount
+                    else -> {
+                        val fraction = (state.selectedOrderUsdc / holding.usdcValue).coerceIn(0.01, 1.0)
+                        val atomic = (holding.uiAmount * fraction * 10.0.pow(holding.decimals)).roundToLong()
+                            .coerceAtLeast(1L)
+                        atomic.toString()
+                    }
                 }
 
                 val quote = solanaManager.fetchJupiterSwapQuote(
@@ -773,10 +826,19 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                 val targetSymbol = holding?.symbol ?: token?.symbol ?: "SPL"
                 val targetMint = holding?.mintAddress ?: token?.mintAddress ?: ""
                 val spotPrice = holding?.usdcPrice ?: token?.priceUsdc ?: 0.0
+                val sellPct = state.sellPercentOverride
+                val effectiveSellUsdc = when {
+                    sellPct != null && holding != null && holding.usdcValue > 0.0 ->
+                        (holding.usdcValue * (sellPct / 100.0)).coerceAtLeast(1.0)
+                    sellPct != null ->
+                        (state.selectedOrderUsdc * (sellPct / 100.0)).coerceAtLeast(1.0)
+                    else -> state.selectedOrderUsdc
+                }
                 val riskSummary = if (state.snapshot.riskConfig.enabled) {
-                    "SL=${state.snapshot.riskConfig.stopLossPct.toInt()}%:TP=${state.snapshot.riskConfig.takeProfitPct.toInt()}%"
+                    val pctSuffix = sellPct?.let { ":SELL=${it.toInt()}%" } ?: ""
+                    "SL=${state.snapshot.riskConfig.stopLossPct.toInt()}%:TP=${state.snapshot.riskConfig.takeProfitPct.toInt()}%$pctSuffix"
                 } else {
-                    null
+                    sellPct?.let { "SELL=${it.toInt()}%" }
                 }
                 when (val outcome = solanaManager.signAndSendOnChainOrderMemo(
                     sender = sender,
@@ -786,17 +848,17 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                     sideLabel = "SELL",
                     tokenSymbol = targetSymbol,
                     tokenMint = targetMint,
-                    usdcAmount = state.selectedOrderUsdc,
+                    usdcAmount = effectiveSellUsdc,
                     spotPrice = spotPrice,
                     riskSummary = riskSummary
                 )) {
                     is WalletActionOutcome.TxConfirmed -> {
-                        val estTokens = if (spotPrice > 0) state.selectedOrderUsdc / spotPrice else 0.0
+                        val estTokens = if (spotPrice > 0) effectiveSellUsdc / spotPrice else 0.0
                         val record = TradeRecord(
                             id = UUID.randomUUID().toString(),
                             side = TradeSide.SELL,
                             tokenSymbol = targetSymbol,
-                            usdcAmount = state.selectedOrderUsdc,
+                            usdcAmount = effectiveSellUsdc,
                             tokenAmount = estTokens,
                             spotPriceUsdc = spotPrice,
                             fillPriceUsdc = spotPrice,
@@ -809,7 +871,7 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                             tokenSymbol = targetSymbol,
                             side = TradeSide.SELL,
                             entryPrice = spotPrice,
-                            usdcAmount = state.selectedOrderUsdc,
+                            usdcAmount = effectiveSellUsdc,
                             riskConfig = state.snapshot.riskConfig,
                             txSignature = outcome.signature
                         )
@@ -1212,6 +1274,8 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
 
     private data class FilterBundle(
         val sizeIndex: Int,
+        val customOrderUsdc: Double?,
+        val sellPercentOverride: Double?,
         val feedSource: String,
         val isRefreshing: Boolean,
         val category: String,

@@ -218,12 +218,24 @@ class MarketRepository {
 
     suspend fun fetchPoolLiveTrades(
         poolAddress: String,
-        cluster: SolanaCluster = SolanaCluster.MAINNET_BETA
+        cluster: SolanaCluster = SolanaCluster.MAINNET_BETA,
+        proxyBaseUrl: String = ""
     ): List<PoolTradeEntry> = withContext(Dispatchers.IO) {
         if (poolAddress.isBlank()) return@withContext emptyList()
+        val trimmedProxy = proxyBaseUrl.trim().trimEnd('/')
         runCatching {
-            val url = "https://api.geckoterminal.com/api/v2/networks/solana/pools/$poolAddress/trades"
-            val body = getJson(url) ?: return@withContext emptyList()
+            val url = if (trimmedProxy.isNotEmpty()) {
+                "$trimmedProxy/api/trades/$poolAddress"
+            } else {
+                "https://api.geckoterminal.com/api/v2/networks/solana/pools/$poolAddress/trades"
+            }
+            val body = getJson(url)
+                ?: if (trimmedProxy.isNotEmpty()) {
+                    getJson("https://api.geckoterminal.com/api/v2/networks/solana/pools/$poolAddress/trades")
+                } else {
+                    null
+                }
+                ?: return@withContext emptyList()
             val dataArr = json.parseToJsonElement(body).jsonObject["data"]?.jsonArray ?: return@withContext emptyList()
             dataArr.mapNotNull { el ->
                 val attrs = el.jsonObject["attributes"]?.jsonObject ?: return@mapNotNull null
