@@ -5,7 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { InstallAppButton } from "@/components/InstallAppContext";
 import { CategoryBasketSimulator } from "@/components/CategoryBasketSimulator";
-import { APP_MODULES } from "@/data/pocketdexData";
+import { APP_MODULES, LIVE_CONSOLE_SCREENS } from "@/data/pocketdexData";
 import {
   AlertBell3DIcon,
   Joystick3DIcon,
@@ -53,19 +53,19 @@ export default function FeaturesPage() {
         <CategoryBasketSimulator />
       </section>
 
-      {/* Live 4-Screen Android Console & Widgets Deep Dive */}
-      <section className="mx-auto max-w-7xl border-b border-slate-100 px-6 py-16 sm:px-10 lg:px-12">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <div className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
-              <Bell className="h-3.5 w-3.5" />
-              Native App Screens + Lockscreen Spike Alerts
+      {/* Live 8-Screen Android Console & Widgets Deep Dive */}
+      <section className="mx-auto max-w-7xl border-b border-neutral-200 px-6 py-16 sm:px-10 lg:px-12">
+        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-4 lg:sticky lg:top-24">
+            <div className="inline-flex items-center gap-2 rounded-full border border-yellow-400 bg-yellow-100 px-3 py-1 text-xs font-bold text-black">
+              <Bell className="h-3.5 w-3.5 text-red-600" />
+              8 Live App &amp; Widget Captures
             </div>
             <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-[1.12]">
               No more screen-staring burnout.
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-              Instead of leaving charts open all day, PocketDEX polls CoinGecko&apos;s top gainers &amp; losers in the background and surfaces high-priority <span className="font-mono font-semibold text-ink">VISIBILITY_PUBLIC</span> notifications plus a native <span className="font-semibold text-ink">4×2 Home &amp; Lockscreen Widget</span>.
+            <p className="mt-3 text-sm leading-relaxed text-neutral-600 sm:text-base">
+              Instead of leaving charts open all day, PocketDEX polls CoinGecko&apos;s top gainers &amp; losers in the background and surfaces high-priority <span className="font-mono font-semibold text-ink">VISIBILITY_PUBLIC</span> notifications plus a native <span className="font-semibold text-ink">4×2 Home &amp; Lockscreen Widget</span> alongside 1-tap <span className="font-semibold text-ink">CategoryBaskets</span>.
             </p>
 
             <div className="mt-6 space-y-3.5">
@@ -79,18 +79,18 @@ export default function FeaturesPage() {
                   desc: "Tapping the widget card opens LockscreenAlert & Baskets; tapping FAST TRADE (MWA) locks onto the spiking pair and triggers Seeker Seed Vault authorization.",
                 },
                 {
-                  title: "3. In-App 1-Tap Widget Pinning",
-                  desc: "Uses Android AppWidgetManager.requestPinAppWidget() straight from LockscreenAlertScreen so users never hunt launcher menus.",
+                  title: "3. In-App 1-Tap Pinning & Sector Baskets",
+                  desc: "Uses Android AppWidgetManager.requestPinAppWidget() directly inside LockscreenAlertScreen, paired with weighted CategoryBasket 1-tap multi-token swaps.",
                 },
               ].map((step) => (
                 <div
                   key={step.title}
-                  className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4"
+                  className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4"
                 >
                   <p className="font-display text-sm font-bold text-ink">
                     {step.title}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  <p className="mt-1 text-xs leading-relaxed text-neutral-600">
                     {step.desc}
                   </p>
                 </div>
@@ -98,47 +98,49 @@ export default function FeaturesPage() {
             </div>
           </div>
 
-          {/* Four Real App Screenshots Grid */}
-          <div className="grid grid-cols-2 gap-4 lg:col-span-7">
-            {[
-              {
-                src: "/images/screen_trading_deck.jpg",
-                title: "Trading Deck (Mainnet 15s)",
-                sub: "BLEP/USDC +527.40%, SL/TP & 3D joystick",
-              },
-              {
-                src: "/images/screen_markets.jpg",
-                title: "Markets & 3D Liquidity",
-                sub: "CoinGecko pairs + HIGH/MED/LOW gauges",
-              },
-              {
-                src: "/images/screen_portfolio.jpg",
-                title: "On-Chain Portfolio",
-                sub: "SPL USDC, Equity, SGT/SKR & history",
-              },
-              {
-                src: "/images/screen_ranks.jpg",
-                title: "On-Chain Tape & Badges",
-                sub: "Live DEX volume ranks & Memo quests",
-              },
-            ].map((shot) => (
-              <div
-                key={shot.src}
-                className="rounded-[22px] border border-slate-200 bg-slate-50 p-3.5 text-center"
-              >
-                <div className="overflow-hidden rounded-[18px] border-[3px] border-slate-950 bg-black shadow-lg">
-                  <img
-                    src={shot.src}
-                    alt={shot.title}
-                    className="h-auto w-full object-cover"
-                  />
-                </div>
-                <p className="mt-2.5 font-display text-xs font-bold text-ink sm:text-sm">
-                  {shot.title}
-                </p>
-                <p className="text-[11px] text-slate-500">{shot.sub}</p>
-              </div>
-            ))}
+          {/* Eight Real App & Widget Screenshots Grid with Write-Ups */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-8">
+            {LIVE_CONSOLE_SCREENS.map((shot) => {
+              const badgeStyles =
+                shot.accent === "green"
+                  ? "bg-green-100 text-green-800 border-green-300"
+                  : shot.accent === "red"
+                    ? "bg-red-100 text-red-700 border-red-300"
+                    : shot.accent === "black"
+                      ? "bg-[#0A0B14] text-yellow-400 border-black"
+                      : "bg-yellow-300 text-black border-yellow-400";
+
+              return (
+                <article
+                  key={shot.id}
+                  className="flex flex-col rounded-[22px] border border-neutral-200 bg-neutral-50 p-4 text-left transition hover:border-black hover:bg-white hover:shadow-bento"
+                >
+                  <div className="overflow-hidden rounded-[18px] border-[3px] border-[#0A0B14] bg-black shadow-lg">
+                    <img
+                      src={shot.src}
+                      alt={shot.title}
+                      className="h-auto w-full object-cover"
+                    />
+                  </div>
+                  <div className="mt-3">
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold ${badgeStyles}`}
+                    >
+                      {shot.badge}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 font-display text-base font-extrabold text-ink">
+                    {shot.title}
+                  </h3>
+                  <p className="font-mono text-[11px] font-bold text-green-700">
+                    {shot.subtitle}
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+                    {shot.writeUp}
+                  </p>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>

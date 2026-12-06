@@ -6,6 +6,7 @@ import { Footer } from "@/components/Footer";
 import { InstallAppButton } from "@/components/InstallAppContext";
 import { BentoChartCard } from "@/components/BentoChartCard";
 import { TestimonialsCarousel } from "@/components/TestimonialsCarousel";
+import { LIVE_CONSOLE_SCREENS } from "@/data/pocketdexData";
 import {
   AlertBell3DIcon,
   Basket3DIcon,
@@ -346,65 +347,70 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* 4-SCREEN LIVE CONSOLE SCREENSHOT STRIP */}
+        {/* 8-SCREEN LIVE CONSOLE & WIDGET SCREENSHOT SHOWCASE WITH WRITE-UPS */}
         <div className="mt-14 rounded-[28px] border border-neutral-200 bg-neutral-50 p-6 sm:p-8">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
               <span className="font-mono text-xs font-bold uppercase tracking-wider text-green-600">
-                Real Device Captures
+                8 Real Device Captures
               </span>
-              <h3 className="mt-1 font-display text-2xl font-extrabold text-ink">
+              <h3 className="mt-1 font-display text-2xl font-extrabold text-ink sm:text-3xl">
                 Built &amp; Running Natively on Android
               </h3>
+              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-neutral-600 sm:text-sm">
+                Every core tab, 1-tap CategoryBasket view, LockscreenAlert trigger screen, and pinned 4×2 homescreen widget captured directly on hardware.
+              </p>
             </div>
             <Link
               href="/features"
-              className="text-xs font-bold text-ink transition hover:text-amber-600"
+              className="shrink-0 text-xs font-bold text-ink transition hover:text-red-600"
             >
               Inspect all 7 console modules &rarr;
             </Link>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {[
-              {
-                src: "/images/screen_trading_deck.jpg",
-                title: "Trading Deck",
-                desc: "BLEP/USDC +527.40% • 15s joystick",
-              },
-              {
-                src: "/images/screen_markets.jpg",
-                title: "Markets",
-                desc: "Categories + 3D Liquidity gauges",
-              },
-              {
-                src: "/images/screen_portfolio.jpg",
-                title: "On-Chain Portfolio",
-                desc: "SPL USDC, SOL, SGT/SKR & history",
-              },
-              {
-                src: "/images/screen_ranks.jpg",
-                title: "On-Chain Tape & Badges",
-                desc: "Live DEX ranks & SPL Memo quests",
-              },
-            ].map((item) => (
-              <div
-                key={item.src}
-                className="rounded-2xl border border-neutral-200 bg-white p-3 text-center shadow-sm"
-              >
-                <div className="overflow-hidden rounded-xl border-[3px] border-slate-950 bg-black">
-                  <img
-                    src={item.src}
-                    alt={item.title}
-                    className="h-auto w-full object-cover"
-                  />
-                </div>
-                <p className="mt-2.5 font-display text-sm font-bold text-ink">
-                  {item.title}
-                </p>
-                <p className="text-[11px] text-neutral-500">{item.desc}</p>
-              </div>
-            ))}
+          <div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {LIVE_CONSOLE_SCREENS.map((item) => {
+              const badgeStyles =
+                item.accent === "green"
+                  ? "bg-green-100 text-green-800 border-green-300"
+                  : item.accent === "red"
+                    ? "bg-red-100 text-red-700 border-red-300"
+                    : item.accent === "black"
+                      ? "bg-[#0A0B14] text-yellow-400 border-black"
+                      : "bg-yellow-300 text-black border-yellow-400";
+
+              return (
+                <article
+                  key={item.id}
+                  className="flex flex-col rounded-2xl border border-neutral-200 bg-white p-3.5 text-left shadow-sm transition hover:border-black"
+                >
+                  <div className="overflow-hidden rounded-xl border-[3px] border-[#0A0B14] bg-black">
+                    <img
+                      src={item.src}
+                      alt={item.title}
+                      className="h-auto w-full object-cover"
+                    />
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold ${badgeStyles}`}
+                    >
+                      {item.badge}
+                    </span>
+                  </div>
+                  <h4 className="mt-2 font-display text-base font-extrabold text-ink">
+                    {item.title}
+                  </h4>
+                  <p className="font-mono text-[11px] font-bold text-green-700">
+                    {item.subtitle}
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+                    {item.writeUp}
+                  </p>
+                </article>
+              );
+            })}
           </div>
         </div>
         </div>

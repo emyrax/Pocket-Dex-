@@ -56,6 +56,99 @@ export interface CoinGeckoEndpointItem {
   surface: string;
 }
 
+export interface ScreenShowcaseItem {
+  id: string;
+  src: string;
+  badge: string;
+  title: string;
+  subtitle: string;
+  writeUp: string;
+  accent: "yellow" | "green" | "red" | "black";
+}
+
+export const LIVE_CONSOLE_SCREENS: ScreenShowcaseItem[] = [
+  {
+    id: "trading-deck",
+    src: "/images/screen_trading_deck.jpg",
+    badge: "01 • Trading Deck",
+    title: "Trading Deck (Mainnet 15s)",
+    subtitle: "BLEP/USDC +527.40% • 3D Joystick",
+    writeUp:
+      "Edge-to-edge CoinGecko OHLCV candles, chart-anchored SL -50% / TP +100% risk lines, 15s–1d tactile joystick, and 1-tap Buy Up / Sell Down MWA execution.",
+    accent: "yellow",
+  },
+  {
+    id: "markets",
+    src: "/images/screen_markets.jpg",
+    badge: "02 • Markets",
+    title: "Markets & 3D Liquidity",
+    subtitle: "Categories + 3D Liquidity Gauges",
+    writeUp:
+      "Streams 29+ live Solana pairs across Memes, DePIN, Solana AI, and DeFi with real-time GeckoTerminal TVL gauges grading pairs HIGH, MEDIUM, or LOW.",
+    accent: "green",
+  },
+  {
+    id: "portfolio",
+    src: "/images/screen_portfolio.jpg",
+    badge: "03 • Portfolio",
+    title: "On-Chain Portfolio",
+    subtitle: "SPL USDC, SOL, SGT/SKR & History",
+    writeUp:
+      "Displays live Mainnet SPL USDC, native SOL, wallet equity, Seeker Genesis Token (SGT) & SKR status badges, and verified on-chain RPC history.",
+    accent: "black",
+  },
+  {
+    id: "ranks",
+    src: "/images/screen_ranks.jpg",
+    badge: "04 • Ranks & Tape",
+    title: "On-Chain Tape & Badges",
+    subtitle: "Live DEX Ranks & SPL Memo Quests",
+    writeUp:
+      "Ranks real GeckoTerminal DEX traders on the active pool ($4.1K+ flow leader) alongside claimable immutable on-chain SPL Memo Milestone Badges.",
+    accent: "yellow",
+  },
+  {
+    id: "lockscreen-alerts",
+    src: "/images/screen_lockscreen_alerts.jpg",
+    badge: "05 • Alert Triggers",
+    title: "LockscreenAlert Widget Triggers",
+    subtitle: "HKR SPIKE +4494.06% • ARMED",
+    writeUp:
+      "High-priority VISIBILITY_PUBLIC spike banner with Fast Trade (MWA) & Alert Deck actions, configurable 10%–40% thresholds, Auto-Launch Seeker MWA toggle, and 1-tap Pin Widget.",
+    accent: "red",
+  },
+  {
+    id: "category-baskets",
+    src: "/images/screen_category_baskets.jpg",
+    badge: "06 • Sector Baskets",
+    title: "CategoryBasket Sector Indexes",
+    subtitle: "Memes +6.09% • DePIN • Solana AI",
+    writeUp:
+      "Buy weighted Solana sector baskets (Memes, DePIN, Solana AI, DeFi, Liquid Staking, Gaming) sourced from CoinGecko /coins/categories with $50–$500 quick chips.",
+    accent: "green",
+  },
+  {
+    id: "basket-constituents",
+    src: "/images/screen_basket_constituents.jpg",
+    badge: "07 • Constituents",
+    title: "Memes Constituents & 1-Tap Swap",
+    subtitle: "PENGU 35% • BONK 31% • WIF 24%",
+    writeUp:
+      "Transparent market-cap allocation breakdown (+131.14% 24h basket gain across PENGU, BONK, WIF, and MEMESTONK), custom USDC amount box, and single-click Buy Memes Basket.",
+    accent: "yellow",
+  },
+  {
+    id: "homescreen-widget",
+    src: "/images/screen_homescreen_widget.jpg",
+    badge: "08 • 4×2 Widget",
+    title: "4×2 Android Homescreen Widget",
+    subtitle: "HKR/USDC +4494.06% • Eq $410.93",
+    writeUp:
+      "Pinned directly on Android home and lock screens—streaming live CoinGecko spike triggers and equity with an instant red FAST TRADE HKR (MWA) launch button.",
+    accent: "red",
+  },
+];
+
 export const APP_MODULES: AppModuleItem[] = [
   {
     id: "trade",
@@ -87,6 +180,7 @@ export const APP_MODULES: AppModuleItem[] = [
       "GeckoTerminal pool TVL safety grading",
       "Instant symbol & SPL mint resolution",
     ],
+    screenshot: "/images/screen_markets.jpg",
   },
   {
     id: "portfolio",
@@ -102,6 +196,7 @@ export const APP_MODULES: AppModuleItem[] = [
       "1-tap Jupiter v6 SOL → USDC conversion sheet",
       "Token-2022 SGT & SKR hardware verification",
     ],
+    screenshot: "/images/screen_portfolio.jpg",
   },
   {
     id: "ranks",
@@ -117,6 +212,7 @@ export const APP_MODULES: AppModuleItem[] = [
       "User-wallet row highlighting on active pool",
       "Claimable on-chain SPL Memo Milestone Badges",
     ],
+    screenshot: "/images/screen_ranks.jpg",
   },
   {
     id: "audio",
@@ -137,17 +233,17 @@ export const APP_MODULES: AppModuleItem[] = [
     id: "widgets",
     tabName: "LockscreenAlert",
     codeName: "PocketDexAlertWidgetProvider",
-    tagline: "4×2 Home & Lockscreen volatility triggers",
+    tagline: "4×2 Home & Lockscreen volatility triggers + CategoryBaskets",
     whatItDoes:
-      "Polls CoinGecko top gainers/losers and arms high-priority VISIBILITY_PUBLIC lockscreen notifications plus a native 4×2 keyguard/home widget showing the top mover (e.g., FEPE/USDC +742.06%) with a 1-tap FAST TRADE (MWA) deep-link.",
+      "Polls CoinGecko top gainers/losers and arms high-priority VISIBILITY_PUBLIC lockscreen notifications, a native 4×2 keyguard/home widget showing the top mover (HKR/USDC +4494.06%) with a 1-tap FAST TRADE (MWA) deep-link, and 1-tap CategoryBasket Sector Indexes.",
     whyItExists:
-      "Ends screen-staring exhaustion—the phone sleeps until a 10%–40% breakout hits, then jumps straight to Seeker MWA signing in one tap.",
+      "Ends screen-staring exhaustion—the phone sleeps until a 10%–40% breakout hits, then jumps straight to Seeker MWA signing or diversified sector basket swaps in one tap.",
     highlights: [
-      "1-tap in-app AppWidget pinning",
+      "1-tap in-app AppWidget pinning & 4×2 Homescreen Widget",
       "Configurable 10%, 15%, 25%, and 40% spike rules",
-      "Auto-launches Seeker Seed Vault on widget tap",
+      "CategoryBasket 1-tap weighted swaps (Memes, DePIN, AI, DeFi)",
     ],
-    screenshot: "/images/screen_markets.jpg",
+    screenshot: "/images/screen_lockscreen_alerts.jpg",
   },
   {
     id: "wallet",
