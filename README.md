@@ -9,6 +9,7 @@
   </p>
 
   <p>
+    <a href="https://github.com/emyrax/Pocket-Dex-/raw/refs/heads/main/releases/app-debug.apk"><strong> click to Install APP</strong></a> &bull;
     <a href="https://www.coingecko.com/en/api"><strong>Powered by CoinGecko API</strong></a> &bull;
     <a href="https://www.geckoterminal.com"><strong>GeckoTerminal On-Chain Pools</strong></a> &bull;
     <a href="https://docs.solanamobile.com"><strong>Solana Mobile MWA &amp; Seeker</strong></a>
