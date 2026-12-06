@@ -129,7 +129,7 @@ fun WalletScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Cluster Switcher
+            // Locked Solana Devnet Cluster Banner
             item {
                 Column(
                     modifier = Modifier
@@ -140,38 +140,48 @@ fun WalletScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "Solana Network Cluster",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary
-                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SolanaCluster.entries.forEach { cluster ->
-                            val selected = wallet.cluster == cluster
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) SolanaCyan else DarkSurfaceElevated)
-                                    .border(
-                                        1.dp,
-                                        if (selected) SolanaCyan else DarkCardBorder,
-                                        RoundedCornerShape(12.dp)
-                                    )
-                                    .clickable { onSwitchCluster(cluster) }
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = cluster.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (selected) DarkCanvas else TextPrimary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                        Text(
+                            text = "Solana Network Cluster",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "DEVNET LOCKED",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkCanvas,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(SolanaTeal)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SolanaCyan.copy(alpha = 0.14f))
+                            .border(1.dp, SolanaCyan, RoundedCornerShape(12.dp))
+                            .clickable { onSwitchCluster(SolanaCluster.DEVNET) }
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = "Solana Devnet (Active Execution)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = SolanaCyan,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "All MWA swaps, CategoryBasket orders, and milestone attestations execute on Solana Devnet with live CoinGecko market telemetry.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
                         }
                     }
                     Text(

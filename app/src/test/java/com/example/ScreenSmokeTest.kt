@@ -1,14 +1,21 @@
 package com.example
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.example.domain.model.BasketConstituent
+import com.example.domain.model.CategoryBasketPreset
 import com.example.domain.model.ChartTimeframe
 import com.example.domain.model.LeaderboardPeriod
 import com.example.domain.model.LiquidityTier
+import com.example.domain.model.MarketMoverItem
 import com.example.domain.model.PaperAccountSnapshot
 import com.example.domain.model.SolanaCluster
 import com.example.domain.model.TokenPairUsdc
+import com.example.domain.model.TradeSide
+import com.example.ui.InsufficientBalanceDialogState
 import com.example.ui.PocketDexUiState
+import com.example.ui.alerts.LockscreenAlertScreen
 import com.example.ui.audio.AudioScreen
+import com.example.ui.components.GamifiedInsufficientBalanceDialog
 import com.example.ui.markets.MarketsScreen
 import com.example.ui.portfolio.PortfolioScreen
 import com.example.ui.ranks.RanksScreen
@@ -32,8 +39,8 @@ class ScreenSmokeTest {
         snapshot = PaperAccountSnapshot(
             riskConfig = com.example.domain.model.RiskConfig(
                 enabled = true,
-                stopLossPct = 5.0,
-                takeProfitPct = 15.0
+                stopLossPct = 50.0,
+                takeProfitPct = 100.0
             ),
             tradeMarkers = listOf(
                 com.example.domain.model.EnteredTradeMarker(
@@ -78,6 +85,46 @@ class ScreenSmokeTest {
             com.example.domain.model.CandlePoint(1_760_000_030L, 0.0000238, 0.0000252, 0.0000234, 0.0000246, 15000.0),
             com.example.domain.model.CandlePoint(1_760_000_060L, 0.0000246, 0.0000260, 0.0000240, 0.0000248, 18000.0)
         ),
+        gainersLosers = listOf(
+            MarketMoverItem(
+                tokenId = "bonk",
+                symbol = "BONK",
+                name = "Bonk",
+                priceUsd = 0.0000248,
+                change24hPct = 24.5,
+                volume24hUsd = 8_920_000.0,
+                mintAddress = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+                isGainer = true
+            )
+        ),
+        categoryBaskets = listOf(
+            CategoryBasketPreset(
+                categoryId = "solana-meme-coins",
+                categoryName = "Memes",
+                tagline = "High-beta Solana meme momentum basket",
+                marketCapChange24h = 8.4,
+                constituents = listOf(
+                    BasketConstituent(
+                        tokenId = "bonk",
+                        symbol = "BONK",
+                        name = "Bonk",
+                        mintAddress = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+                        priceUsdc = 0.0000248,
+                        change24hPct = 24.5,
+                        weightPct = 60
+                    ),
+                    BasketConstituent(
+                        tokenId = "wif",
+                        symbol = "WIF",
+                        name = "dogwifhat",
+                        mintAddress = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+                        priceUsdc = 2.15,
+                        change24hPct = 11.2,
+                        weightPct = 40
+                    )
+                )
+            )
+        ),
         selectedTokenId = "bonk",
         selectedTimeframe = ChartTimeframe.T15S,
         customOrderUsdc = 150.0,
@@ -86,7 +133,7 @@ class ScreenSmokeTest {
         walletState = com.example.domain.model.WalletState(
             isConnected = true,
             isReadOnly = false,
-            cluster = SolanaCluster.MAINNET_BETA,
+            cluster = SolanaCluster.DEVNET,
             publicKeyBase58 = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
             walletName = "Seeker Seed Vault",
             devnetSolBalance = 4.25,
@@ -181,6 +228,30 @@ class ScreenSmokeTest {
                     onRefreshBalance = {},
                     onRequestDevnetAirdrop = {},
                     onSaveEndpoints = { _, _ -> }
+                )
+                LockscreenAlertScreen(
+                    uiState = sampleUiState,
+                    onBack = {},
+                    onUpdateAlertConfig = {},
+                    onRefreshMovers = {},
+                    onTriggerTestAlert = {},
+                    onFastTradeMover = {},
+                    onExecuteCategoryBasket = { _, _ -> }
+                )
+                GamifiedInsufficientBalanceDialog(
+                    state = InsufficientBalanceDialogState(
+                        side = TradeSide.BUY,
+                        tokenSymbol = "BONK",
+                        assetLabel = "USDC",
+                        requiredAmountUsdc = 100.0,
+                        availableAmountUsdc = 0.0,
+                        isWalletConnected = true
+                    ),
+                    onDismiss = {},
+                    onConnectWallet = {},
+                    onApplyMaxOrderUsdc = {},
+                    onApplyMaxSellPct = {},
+                    onOpenWalletAndFaucet = {}
                 )
             }
         }

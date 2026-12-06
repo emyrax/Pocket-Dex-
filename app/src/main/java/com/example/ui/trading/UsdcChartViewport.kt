@@ -109,6 +109,7 @@ fun UsdcChartViewport(
     sellPercentOverride: Double? = null,
     onOpenPairSelector: () -> Unit,
     onOpenRiskSheet: () -> Unit = {},
+    onOpenSizeSheet: () -> Unit = {},
     onRetryFeed: () -> Unit,
     onClearMarkers: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -414,46 +415,123 @@ fun UsdcChartViewport(
             }
         }
 
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        // Ultra-slim LCD Footer: SPL USDC + Jupiter/Liquidity + Risk SL/TP status + Order Size
+        // Very Bold & High-Visibility Bottom Graph HUD: USDC | SL | TP | LOT SIZE
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("chart_bottom_hud")
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF0A1220))
+                .border(1.5.dp, SolanaCyan.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "USDC: ${Formatters.formatUsdc(availableUsdc)}",
-                style = RetroTypography.lcdMeta,
-                color = if (isWalletConnected) RetroLcdTextPrimary else RetroLcdTextMuted,
-                maxLines = 1
-            )
-            val liqOrRisk = if (riskConfig.enabled) {
-                "SL -${riskConfig.stopLossPct.roundToInt()}% / TP +${riskConfig.takeProfitPct.roundToInt()}%"
-            } else if (activeSwapQuote != null && activeSwapQuote.isLiveJupiterQuote) {
-                "JUP ${String.format(Locale.US, "%.2f%%", estimatedSlippagePct)}"
-            } else {
-                "LIQ ${activeToken?.let { Formatters.formatCompactUsd(it.poolLiquidityUsd) } ?: "--"}"
+            // 1. Account USDC Balance (shows 0.00 clearly in bright Gold)
+            Box(
+                modifier = Modifier
+                    .weight(1.22f)
+                    .testTag("chart_hud_usdc")
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF1A1608))
+                    .border(1.dp, SolanaGold.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "USDC ${Formatters.formatUsdc(availableUsdc)}",
+                    style = RetroTypography.lcdMeta,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = SolanaGold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                text = liqOrRisk,
-                style = RetroTypography.lcdMeta,
-                color = if (riskConfig.enabled) SolanaGold else SolanaCyan,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable(onClick = onOpenRiskSheet)
-            )
-            val sizeLabel = if (sellPercentOverride != null) {
-                "$${Formatters.formatUsdcWhole(selectedOrderUsdc)}•S${sellPercentOverride.roundToInt()}%"
-            } else {
-                "$${Formatters.formatUsdcWhole(selectedOrderUsdc)}"
+
+            // 2. Stop Loss (SL -50%)
+            Box(
+                modifier = Modifier
+                    .weight(0.92f)
+                    .testTag("chart_hud_sl")
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF2B0D12))
+                    .border(
+                        1.dp,
+                        if (riskConfig.enabled) NegativeRed else NegativeRed.copy(alpha = 0.45f),
+                        RoundedCornerShape(6.dp)
+                    )
+                    .clickable(onClick = onOpenRiskSheet)
+                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (riskConfig.enabled) "SL -${riskConfig.stopLossPct.roundToInt()}%" else "SL OFF",
+                    style = RetroTypography.lcdMeta,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = if (riskConfig.enabled) Color(0xFFFF6B6B) else Color(0xFFFCA5A5),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                text = sizeLabel,
-                style = RetroTypography.lcdMeta,
-                fontWeight = FontWeight.Bold,
-                color = if (sellPercentOverride != null) SolanaGold else SolanaTeal
-            )
+
+            // 3. Take Profit (TP +100%)
+            Box(
+                modifier = Modifier
+                    .weight(0.96f)
+                    .testTag("chart_hud_tp")
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF0A2619))
+                    .border(
+                        1.dp,
+                        if (riskConfig.enabled) SolanaTeal else PositiveGreen.copy(alpha = 0.45f),
+                        RoundedCornerShape(6.dp)
+                    )
+                    .clickable(onClick = onOpenRiskSheet)
+                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (riskConfig.enabled) "TP +${riskConfig.takeProfitPct.roundToInt()}%" else "TP OFF",
+                    style = RetroTypography.lcdMeta,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = if (riskConfig.enabled) SolanaTeal else Color(0xFF86EFAC),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // 4. Trade Lot Size (LOT $100 / Sell %)
+            val lotLabel = if (sellPercentOverride != null) {
+                "LOT $${Formatters.formatUsdcWhole(selectedOrderUsdc)}•${sellPercentOverride.roundToInt()}%"
+            } else {
+                "LOT $${Formatters.formatUsdcWhole(selectedOrderUsdc)}"
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1.05f)
+                    .testTag("chart_hud_lot")
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF0B2239))
+                    .border(1.dp, SolanaCyan, RoundedCornerShape(6.dp))
+                    .clickable(onClick = onOpenSizeSheet)
+                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = lotLabel,
+                    style = RetroTypography.lcdMeta,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

@@ -17,4 +17,7 @@
     <string name="ranks_title">Milestones &amp; Ranks</string>
     <string name="audio_title">Audio &amp; Sound Lab</string>
     <string name="wallet_title">Wallet &amp; Settings</string>
+    <string name="lockscreen_alert_title">Lockscreen Alert &amp; Baskets</string>
+    <string name="widget_alert_label">PocketDEX Volatility Alert</string>
+    <string name="widget_alert_description">Live CoinGecko Solana gainer/loser alerts with one-tap Seeker MWA fast trade on Devnet.</string>
 </resources>

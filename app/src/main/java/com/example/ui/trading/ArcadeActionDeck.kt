@@ -26,10 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -53,6 +51,11 @@ import com.example.domain.model.ChartTimeframe
 import com.example.domain.model.RiskConfig
 import com.example.domain.model.WalletState
 import com.example.ui.components.Formatters
+import com.example.ui.components.Icon3DGameBuyBoost
+import com.example.ui.components.Icon3DGameMagicSpark
+import com.example.ui.components.Icon3DGameSellDebuff
+import com.example.ui.components.Icon3DGameWarningTriangle
+import com.example.ui.components.Icon3DSolanaBadge
 import com.example.ui.theme.NegativeRed
 import com.example.ui.theme.PositiveGreen
 import com.example.ui.theme.RetroConsoleInk
@@ -62,13 +65,17 @@ import com.example.ui.theme.RetroHardwareButtonBevel
 import com.example.ui.theme.RetroHardwareButtonFace
 import com.example.ui.theme.RetroHardwareButtonTop
 import com.example.ui.theme.RetroTypography
+import com.example.ui.theme.SolanaCyan
 import com.example.ui.theme.SolanaGold
 import com.example.ui.theme.SolanaTeal
 import kotlin.math.roundToInt
 
 /**
- * Compact lower tactile console deck sized to fit cleanly below the 70%+ graph display
- * with minimal wasted vertical padding beneath CONNECT WALLET.
+ * Tactile Real-Game Handheld Console Deck below the 70%+ graph display:
+ * - Left: Larger 3D Arcade Joystick (15s - 1d)
+ * - Center: 2x2 Real-Game 4-Button Quad Pad (BUY, SELL, LOCK ALERT, SL / TP) with 3D pixel-game icons
+ * - Right: Lot Size Steppers (▲ / LOT / ▼) + Audio SFX toggle
+ * - Bottom: HIDE NAV + CONNECT DEVNET WALLET
  */
 @Composable
 fun ArcadeActionDeck(
@@ -87,6 +94,7 @@ fun ArcadeActionDeck(
     onOpenSizeSheet: () -> Unit = {},
     onToggleAudio: () -> Unit,
     onOpenRiskSheet: () -> Unit = {},
+    onOpenLockscreenAlerts: () -> Unit = {},
     onWalletButtonClick: () -> Unit,
     onToggleBottomNav: () -> Unit,
     modifier: Modifier = Modifier
@@ -96,10 +104,10 @@ fun ArcadeActionDeck(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Upper hardware row: Rotary Dial (Left) | Buy, Sell, Visual SL/TP & Trade Size (Center) | Up/Down Steppers (Right)
+        // Upper Hardware Row: 3D Joystick | 2x2 Real-Game 4-Button Grid | Lot & Audio Strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -110,341 +118,311 @@ fun ArcadeActionDeck(
             RotaryTimeframeDial(
                 selectedTimeframe = selectedTimeframe,
                 onTimeframeSelected = onSelectTimeframe,
-                dialSize = 68.dp
+                dialSize = 80.dp
             )
 
-            Column(
+            // Recessed Pixel-Game Controller Tray holding the 4 primary game action buttons in a 2x2 grid
+            Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .padding(horizontal = 5.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)
+                // Dark pixel drop-shadow offset behind the 4-button game frame
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .offset(x = 2.dp, y = 3.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(RetroConsoleInk)
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0F172A))
+                        .border(2.5.dp, RetroConsoleInk, RoundedCornerShape(12.dp))
+                        .padding(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    HardwareActionButton(
-                        label = "Buy",
-                        accentColor = PositiveGreen,
-                        testTag = "buy_button",
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onBuyClick()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    HardwareActionButton(
-                        label = "Sell",
-                        accentColor = NegativeRed,
-                        testTag = "sell_button",
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onSellClick()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Prominent Visual Row: Tappable Trade Size / Sell % + Larger Visual SL / TP Risk Switch + Audio
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Tappable Trade Size & Sell % Hardware Button
-                    val sizeInteraction = remember { MutableInteractionSource() }
-                    Column(
-                        modifier = Modifier
-                            .weight(0.88f)
-                            .testTag("order_size_button")
-                            .minimumInteractiveComponentSize()
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(RetroHardwareButtonTop, RetroHardwareButtonFace)
-                                )
-                            )
-                            .border(2.dp, RetroConsoleInk, RoundedCornerShape(8.dp))
-                            .clickable(
-                                interactionSource = sizeInteraction,
-                                indication = null
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onOpenSizeSheet()
-                            }
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                    // Row 1: BUY UP (Green 3D Pixel Boost) | SELL DOWN (Red 3D Pixel Debuff)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(
-                            text = "$${Formatters.formatUsdcWhole(selectedOrderUsdc)}",
-                            style = RetroTypography.dialTickLabel,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = RetroConsoleInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = sellPercentOverride?.let { "SELL ${it.roundToInt()}%" } ?: "SIZE / %",
-                            style = RetroTypography.lcdMeta,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (sellPercentOverride != null) NegativeRed else Color(0xFF334155),
-                            maxLines = 1
-                        )
+                        RealGameTileButton(
+                            label = "BUY UP",
+                            topColor = Color(0xFF22C55E),
+                            bottomColor = Color(0xFF15803D),
+                            bevelColor = Color(0xFF052E16),
+                            rimColor = Color(0xFF86EFAC),
+                            labelColor = Color.White,
+                            testTag = "buy_button",
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onBuyClick()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon3DGameBuyBoost(size = 21.dp)
+                        }
+
+                        RealGameTileButton(
+                            label = "SELL DOWN",
+                            topColor = Color(0xFFEF4444),
+                            bottomColor = Color(0xFFB91C1C),
+                            bevelColor = Color(0xFF450A0A),
+                            rimColor = Color(0xFFFCA5A5),
+                            labelColor = Color.White,
+                            testTag = "sell_button",
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onSellClick()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon3DGameSellDebuff(size = 21.dp)
+                        }
                     }
 
-                    // Enlarged, High-Visibility Visual SL / TP Risk Management Button
-                    val riskInteraction = remember { MutableInteractionSource() }
-                    Column(
-                        modifier = Modifier
-                            .weight(1.38f)
-                            .testTag("risk_management_button")
-                            .minimumInteractiveComponentSize()
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (riskConfig.enabled) RetroConsoleInk else Color(0xFF1A1E28)
-                            )
-                            .border(
-                                width = 2.dp,
-                                color = if (riskConfig.enabled) SolanaGold else RetroConsoleInk,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .clickable(
-                                interactionSource = riskInteraction,
-                                indication = null
-                            ) {
+                    // Row 2: PRICE ALERTS (Red Warning Triangle !) | RISK SL/TP (Gold Magic Spark)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        RealGameTileButton(
+                            label = "PRICE ALERTS",
+                            topColor = Color(0xFFDC2626),
+                            bottomColor = Color(0xFF7F1D1D),
+                            bevelColor = Color(0xFF450A0A),
+                            rimColor = Color(0xFFFBBF24),
+                            labelColor = Color.White,
+                            testTag = "lockscreen_alert_button",
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onOpenLockscreenAlerts()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon3DGameWarningTriangle(size = 21.dp)
+                        }
+
+                        RealGameTileButton(
+                            label = if (riskConfig.enabled) "RISK SL/TP" else "SET RISK",
+                            topColor = Color(0xFF1E293B),
+                            bottomColor = Color(0xFF0F172A),
+                            bevelColor = RetroConsoleInk,
+                            rimColor = if (riskConfig.enabled) SolanaGold else SolanaCyan,
+                            labelColor = if (riskConfig.enabled) SolanaGold else Color.White,
+                            testTag = "risk_management_button",
+                            onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onOpenRiskSheet()
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Shield,
-                                contentDescription = "Configure Stop Loss and Take Profit",
-                                tint = if (riskConfig.enabled) SolanaGold else Color(0xFFFBBF24),
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = if (riskConfig.enabled) "RISK ARMED" else "SET SL / TP",
-                                style = RetroTypography.dialTickLabel,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (riskConfig.enabled) SolanaGold else Color.White,
-                                maxLines = 1
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        // Visual SL (Red) vs TP (Green) distance bar inside button
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(NegativeRed.copy(alpha = if (riskConfig.enabled) 0.90f else 0.35f))
-                                    .padding(horizontal = 2.dp, vertical = 1.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "SL-${riskConfig.stopLossPct.roundToInt()}%",
-                                    style = RetroTypography.lcdMeta,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(PositiveGreen.copy(alpha = if (riskConfig.enabled) 0.90f else 0.35f))
-                                    .padding(horizontal = 2.dp, vertical = 1.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "TP+${riskConfig.takeProfitPct.roundToInt()}%",
-                                    style = RetroTypography.lcdMeta,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = RetroConsoleInk,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-
-                    val audioInteraction = remember { MutableInteractionSource() }
-                    Box(
-                        modifier = Modifier
-                            .testTag("deck_audio_toggle")
-                            .minimumInteractiveComponentSize()
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = if (audioEnabled) {
-                                        listOf(RetroDialRim, RetroDialBody)
-                                    } else {
-                                        listOf(Color(0xFF4B5563), Color(0xFF1F2937))
-                                    }
-                                )
-                            )
-                            .border(1.5.dp, RetroConsoleInk, CircleShape)
-                            .clickable(
-                                interactionSource = audioInteraction,
-                                indication = null
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleAudio()
                             },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (audioEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                            contentDescription = if (audioEnabled) "Mute deck audio" else "Unmute deck audio",
-                            tint = if (audioEnabled) SolanaTeal else Color(0xFF9CA3AF),
-                            modifier = Modifier.size(16.dp)
-                        )
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon3DGameMagicSpark(size = 21.dp)
+                        }
                     }
                 }
             }
 
-            // Right: Two compact stacked circular ↑ and ↓ trade-size step buttons
+            // Right: Tactile Trade Size Steppers (▲ / SIZE / ▼) + Audio SFX toggle
             Column(
+                modifier = Modifier.width(52.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 CircularDirectionButton(
                     icon = Icons.Default.ArrowUpward,
-                    contentDescription = "Increase USDC trade size",
+                    contentDescription = "Increase USDC lot size",
                     testTag = "size_up_button",
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOrderSizeUp()
                     }
                 )
+
+                val sizeInteraction = remember { MutableInteractionSource() }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("order_size_button")
+                        .minimumInteractiveComponentSize()
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(RetroHardwareButtonTop, RetroHardwareButtonFace)
+                            )
+                        )
+                        .border(2.dp, RetroConsoleInk, RoundedCornerShape(7.dp))
+                        .clickable(
+                            interactionSource = sizeInteraction,
+                            indication = null
+                        ) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenSizeSheet()
+                        }
+                        .padding(horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "$${Formatters.formatUsdcWhole(selectedOrderUsdc)}",
+                        style = RetroTypography.dialTickLabel,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        color = RetroConsoleInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = sellPercentOverride?.let { "SELL ${it.roundToInt()}%" } ?: "SIZE",
+                        style = RetroTypography.lcdMeta,
+                        fontSize = 6.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (sellPercentOverride != null) NegativeRed else Color(0xFF1E293B),
+                        maxLines = 1
+                    )
+                }
+
                 CircularDirectionButton(
                     icon = Icons.Default.ArrowDownward,
-                    contentDescription = "Decrease USDC trade size",
+                    contentDescription = "Decrease USDC lot size",
                     testTag = "size_down_button",
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOrderSizeDown()
                     }
                 )
+
+                val audioInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .testTag("deck_audio_toggle")
+                        .minimumInteractiveComponentSize()
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = if (audioEnabled) {
+                                    listOf(RetroDialRim, RetroDialBody)
+                                } else {
+                                    listOf(Color(0xFF4B5563), Color(0xFF1F2937))
+                                }
+                            )
+                        )
+                        .border(1.5.dp, RetroConsoleInk, CircleShape)
+                        .clickable(
+                            interactionSource = audioInteraction,
+                            indication = null
+                        ) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleAudio()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (audioEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                        contentDescription = if (audioEnabled) "Mute deck audio" else "Unmute deck audio",
+                        tint = if (audioEnabled) SolanaTeal else Color(0xFF9CA3AF),
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
             }
         }
 
-        // Bottom row: Hide/Show Bottom Nav button + wide Connect / Connected Wallet button
+        // Bottom row: Compact Navigation Toggle on left + Upgraded Connect Wallet card on right
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 1.dp),
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isBottomNavVisible) {
-                NavVisibilityHardwareButton(
-                    isNavVisible = true,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onToggleBottomNav()
-                    }
-                )
-            }
-            Box(modifier = Modifier.weight(1f)) {
-                WalletHardwareButton(
-                    walletState = walletState,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onWalletButtonClick()
-                    }
-                )
-            }
+            NavVisibilityHardwareButton(
+                isNavVisible = isBottomNavVisible,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleBottomNav()
+                }
+            )
+            WalletHardwareButton(
+                walletState = walletState,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onWalletButtonClick()
+                },
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
 
 @Composable
-private fun HardwareActionButton(
+private fun RealGameTileButton(
     label: String,
-    accentColor: Color,
+    topColor: Color,
+    bottomColor: Color,
+    bevelColor: Color,
+    rimColor: Color,
+    labelColor: Color,
     testTag: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    iconContent: @Composable () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val pressOffset by animateDpAsState(if (pressed) 2.dp else 0.dp, label = "btn_press")
+    val pressOffset by animateDpAsState(if (pressed) 2.dp else 0.dp, label = "game_tile_press")
 
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        modifier = modifier
+            .testTag(testTag)
+            .minimumInteractiveComponentSize()
+            .fillMaxWidth()
+            .height(45.dp)
     ) {
-        Text(
-            text = label.uppercase(),
-            style = RetroTypography.hardwareButtonLabel,
-            fontSize = 11.sp,
-            color = RetroConsoleInk
-        )
-        Spacer(modifier = Modifier.height(2.dp))
+        // 3D hardware bevel base
         Box(
             modifier = Modifier
-                .testTag(testTag)
-                .minimumInteractiveComponentSize()
-                .fillMaxWidth()
-                .height(38.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset(y = 2.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(RetroHardwareButtonBevel)
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset(y = pressOffset)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(RetroHardwareButtonTop, RetroHardwareButtonFace)
-                        )
+                .fillMaxSize()
+                .offset(y = 2.5.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(bevelColor)
+        )
+        // Tactile game tile face with 3D pixel icon on top & bold uppercase label below
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset(y = pressOffset)
+                .clip(RoundedCornerShape(8.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(topColor, bottomColor)
                     )
-                    .border(2.dp, RetroConsoleInk, RoundedCornerShape(8.dp))
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = onClick
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = label,
-                    tint = accentColor,
-                    modifier = Modifier.size(19.dp)
                 )
-            }
+                .border(2.dp, rimColor, RoundedCornerShape(8.dp))
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick
+                )
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            iconContent()
+            Spacer(modifier = Modifier.height(1.dp))
+            Text(
+                text = label,
+                style = RetroTypography.hardwareButtonLabel,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Black,
+                color = labelColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -464,7 +442,7 @@ private fun CircularDirectionButton(
         modifier = Modifier
             .testTag(testTag)
             .minimumInteractiveComponentSize()
-            .size(38.dp)
+            .size(28.dp)
     ) {
         Canvas(modifier = Modifier.fillMaxSize().offset(y = 2.dp)) {
             drawCircle(color = RetroHardwareButtonBevel)
@@ -491,7 +469,7 @@ private fun CircularDirectionButton(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = RetroConsoleInk,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
     }
@@ -500,71 +478,105 @@ private fun CircularDirectionButton(
 @Composable
 private fun WalletHardwareButton(
     walletState: WalletState,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressOffset by animateDpAsState(if (pressed) 2.dp else 0.dp, label = "wallet_press")
 
-    val buttonText = when {
+    val descriptionText = when {
+        walletState.isConnected && walletState.isReadOnly -> "Watch Mode • ${walletState.shortAddress}"
+        walletState.isConnected -> "Devnet Ready • ${walletState.shortAddress}"
+        else -> "Solana Devnet • Seed Vault / MWA"
+    }
+    val ctaText = when {
         walletState.isBusy -> "CONNECTING…"
-        walletState.isConnected && walletState.isReadOnly -> "WATCHING • ${walletState.shortAddress}"
-        walletState.isConnected -> "CONNECTED • ${walletState.shortAddress}"
+        walletState.isConnected && walletState.isReadOnly -> "SWITCH WALLET"
+        walletState.isConnected -> "MANAGE WALLET"
         else -> "CONNECT WALLET"
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .testTag("deck_connect_wallet_button")
             .minimumInteractiveComponentSize()
             .fillMaxWidth()
-            .height(38.dp)
+            .height(54.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .offset(y = 2.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(RetroHardwareButtonBevel)
+                .offset(y = 2.5.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(RetroConsoleInk)
         )
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
                 .offset(y = pressOffset)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(11.dp))
                 .background(
-                    Brush.verticalGradient(
-                        colors = listOf(RetroHardwareButtonTop, RetroHardwareButtonFace)
+                    Brush.horizontalGradient(
+                        colors = listOf(Color(0xFF0F172A), Color(0xFF1A253B))
                     )
                 )
-                .border(2.dp, RetroConsoleInk, RoundedCornerShape(8.dp))
+                .border(
+                    width = 2.dp,
+                    color = if (walletState.isConnected) PositiveGreen else SolanaTeal,
+                    shape = RoundedCornerShape(11.dp)
+                )
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick
-                ),
-            contentAlignment = Alignment.Center
+                )
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 10.dp)
+            Icon3DSolanaBadge(size = 24.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
             ) {
-                Canvas(modifier = Modifier.size(9.dp)) {
-                    drawCircle(
-                        color = if (walletState.isConnected) PositiveGreen else RetroConsoleInk
-                    )
-                }
-                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = buttonText,
-                    style = RetroTypography.hardwareButtonLabel,
-                    fontSize = 11.5.sp,
-                    color = RetroConsoleInk,
-                    textAlign = TextAlign.Center,
+                    text = descriptionText,
+                    style = RetroTypography.lcdMeta,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (walletState.isConnected) SolanaGold else SolanaCyan,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = if (walletState.isConnected) {
+                                    listOf(Color(0xFF22C55E), Color(0xFF16A34A))
+                                } else {
+                                    listOf(SolanaTeal, SolanaCyan)
+                                }
+                            )
+                        )
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = ctaText,
+                        style = RetroTypography.hardwareButtonLabel,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = RetroConsoleInk,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -573,58 +585,57 @@ private fun WalletHardwareButton(
 @Composable
 private fun NavVisibilityHardwareButton(
     isNavVisible: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressOffset by animateDpAsState(if (pressed) 2.dp else 0.dp, label = "nav_vis_press")
 
     Box(
-        modifier = Modifier
-            .testTag(if (isNavVisible) "hide_bottom_nav_button" else "show_bottom_nav_inline_button")
+        modifier = modifier
+            .testTag(if (isNavVisible) "hide_bottom_nav_button" else "show_bottom_nav_button")
             .minimumInteractiveComponentSize()
-            .width(76.dp)
-            .height(38.dp)
+            .width(62.dp)
+            .height(42.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .offset(y = 2.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(RetroHardwareButtonBevel)
+                .clip(RoundedCornerShape(9.dp))
+                .background(Color.Black)
         )
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .offset(y = pressOffset)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(9.dp))
                 .background(RetroConsoleInk)
-                .border(2.dp, RetroConsoleInk, RoundedCornerShape(8.dp))
+                .border(1.5.dp, RetroHardwareButtonTop, RoundedCornerShape(9.dp))
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick
-                ),
-            contentAlignment = Alignment.Center
+                )
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            ) {
-                Icon(
-                    imageVector = if (isNavVisible) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
-                    contentDescription = if (isNavVisible) "Hide bottom navigation" else "Show bottom navigation",
-                    tint = RetroHardwareButtonTop,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(2.dp))
-                Text(
-                    text = if (isNavVisible) "HIDE" else "NAV",
-                    style = RetroTypography.dialTickLabel,
-                    color = RetroHardwareButtonTop
-                )
-            }
+            Icon(
+                imageVector = if (isNavVisible) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                contentDescription = if (isNavVisible) "Hide bottom navigation" else "Show bottom navigation",
+                tint = RetroHardwareButtonTop,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = if (isNavVisible) "HIDE" else "MENU",
+                style = RetroTypography.dialTickLabel,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Black,
+                color = RetroHardwareButtonTop,
+                maxLines = 1
+            )
         }
     }
 }

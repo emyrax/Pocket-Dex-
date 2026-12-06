@@ -204,14 +204,11 @@ class SolanaDevnetManager {
 
     suspend fun connectWallet(
         sender: ActivityResultSender,
-        cluster: SolanaCluster,
+        cluster: SolanaCluster = SolanaCluster.DEVNET,
         existingAuthToken: String? = null
     ): WalletActionOutcome {
-        walletAdapter.blockchain = if (cluster == SolanaCluster.MAINNET_BETA) {
-            Solana.Mainnet
-        } else {
-            Solana.Devnet
-        }
+        val activeCluster = SolanaCluster.DEVNET
+        walletAdapter.blockchain = Solana.Devnet
         walletAdapter.authToken = existingAuthToken
 
         val result = walletAdapter.transact(sender) { authResult ->
@@ -231,12 +228,12 @@ class SolanaDevnetManager {
                     WalletState(
                         isConnected = true,
                         isReadOnly = false,
-                        cluster = cluster,
+                        cluster = activeCluster,
                         publicKeyBase58 = pubKey,
                         walletName = label,
                         authToken = token,
                         isBusy = false,
-                        statusMessage = "Authorized via MWA on ${cluster.label}"
+                        statusMessage = "Authorized via MWA on Solana Devnet"
                     )
                 )
             }
@@ -612,6 +609,64 @@ class SolanaDevnetManager {
         }
     }
 
+    suspend fun signAndSendCategoryBasketOrder(
+        sender: ActivityResultSender,
+        customRpcUrl: String,
+        authToken: String?,
+        categoryName: String,
+        totalUsdc: Double,
+        legsSummary: String,
+        riskSummary: String? = null
+    ): WalletActionOutcome {
+        val activeCluster = SolanaCluster.DEVNET
+        val rpcUrl = rpcUrlFor(activeCluster, customRpcUrl)
+        val blockhash = fetchLatestBlockhash(rpcUrl)
+            ?: return WalletActionOutcome.Failure("Unable to fetch recent blockhash from Devnet RPC.")
+
+        walletAdapter.blockchain = Solana.Devnet
+        walletAdapter.authToken = authToken
+
+        val result = walletAdapter.transact(sender) { authResult ->
+            val accountBytes = authResult.accounts.firstOrNull()?.publicKey
+                ?: throw IllegalStateException("No wallet account authorized.")
+            val signerPubKey = SolanaPublicKey(accountBytes)
+
+            val computeLimitIx = buildSetComputeUnitLimitInstruction(units = 140_000)
+            val riskPart = if (!riskSummary.isNullOrBlank()) "|$riskSummary" else ""
+            val memoText = "PocketDEX:BASKET:$categoryName:usdc=${String.format("%.2f", totalUsdc)}|$legsSummary$riskPart"
+            val memoIx = MemoProgram.publishMemo(signerPubKey, memoText.take(240))
+
+            val message = Message.Builder()
+                .addInstruction(computeLimitIx)
+                .addInstruction(memoIx)
+                .setRecentBlockhash(blockhash)
+                .build()
+
+            val unsignedTx = Transaction(message)
+            val signResult = signAndSendTransactions(arrayOf(unsignedTx.serialize()))
+            val sigBytes = signResult.signatures.firstOrNull()
+                ?: throw IllegalStateException("Wallet did not return a signature.")
+            Base58.encodeToString(sigBytes)
+        }
+
+        return when (result) {
+            is TransactionResult.Success -> {
+                val sig = result.payload
+                confirmSignaturePolling(sig, rpcUrl)
+                WalletActionOutcome.TxConfirmed(
+                    signature = sig,
+                    explorerUrl = explorerTxUrl(sig, activeCluster)
+                )
+            }
+            is TransactionResult.NoWalletFound -> {
+                WalletActionOutcome.NoWalletInstalled("No MWA / Seeker wallet app installed to sign.")
+            }
+            is TransactionResult.Failure -> {
+                WalletActionOutcome.Failure(result.e.message ?: "Basket signing cancelled.")
+            }
+        }
+    }
+
     suspend fun signAndSendMilestoneClaim(
         sender: ActivityResultSender,
         cluster: SolanaCluster,
@@ -620,11 +675,12 @@ class SolanaDevnetManager {
         milestoneId: String,
         milestoneTitle: String
     ): WalletActionOutcome {
-        val rpcUrl = rpcUrlFor(cluster, customRpcUrl)
+        val activeCluster = SolanaCluster.DEVNET
+        val rpcUrl = rpcUrlFor(activeCluster, customRpcUrl)
         val blockhash = fetchLatestBlockhash(rpcUrl)
-            ?: return WalletActionOutcome.Failure("Unable to reach Solana ${cluster.label} RPC for recent blockhash.")
+            ?: return WalletActionOutcome.Failure("Unable to reach Solana Devnet RPC for recent blockhash.")
 
-        walletAdapter.blockchain = if (cluster == SolanaCluster.MAINNET_BETA) Solana.Mainnet else Solana.Devnet
+        walletAdapter.blockchain = Solana.Devnet
         walletAdapter.authToken = authToken
 
         val result = walletAdapter.transact(sender) { authResult ->
@@ -655,7 +711,7 @@ class SolanaDevnetManager {
                 confirmSignaturePolling(signature, rpcUrl)
                 WalletActionOutcome.TxConfirmed(
                     signature = signature,
-                    explorerUrl = explorerTxUrl(signature, cluster)
+                    explorerUrl = explorerTxUrl(signature, activeCluster)
                 )
             }
             is TransactionResult.NoWalletFound -> {

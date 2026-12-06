@@ -502,3 +502,440 @@ fun Icon3DLiquidityGauge(
         )
     }
 }
+
+/**
+ * 3D-shaded upward green arrow vector icon for the Buy hardware button.
+ */
+@Composable
+fun Icon3DBuyUpArrow(
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        fun arrowPath(offsetX: Float, offsetY: Float): Path = Path().apply {
+            moveTo(w * 0.50f + offsetX, h * 0.10f + offsetY)
+            lineTo(w * 0.86f + offsetX, h * 0.50f + offsetY)
+            lineTo(w * 0.65f + offsetX, h * 0.50f + offsetY)
+            lineTo(w * 0.65f + offsetX, h * 0.88f + offsetY)
+            lineTo(w * 0.35f + offsetX, h * 0.88f + offsetY)
+            lineTo(w * 0.35f + offsetX, h * 0.50f + offsetY)
+            lineTo(w * 0.14f + offsetX, h * 0.50f + offsetY)
+            close()
+        }
+
+        // Deep 3D bevel extrusion shadow
+        drawPath(
+            path = arrowPath(0f, h * 0.08f),
+            color = Color(0xFF064E3B)
+        )
+        // Lit emerald-to-green gradient face
+        drawPath(
+            path = arrowPath(0f, 0f),
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFF86EFAC), PositiveGreen, Color(0xFF15803D)),
+                start = Offset(w * 0.2f, h * 0.1f),
+                end = Offset(w * 0.8f, h * 0.9f)
+            )
+        )
+        // Specular highlight rim
+        drawPath(
+            path = arrowPath(0f, 0f),
+            color = Color.White.copy(alpha = 0.72f),
+            style = Stroke(width = w * 0.055f, join = StrokeJoin.Round)
+        )
+    }
+}
+
+/**
+ * 3D-shaded downward red arrow vector icon for the Sell hardware button.
+ */
+@Composable
+fun Icon3DSellDownArrow(
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        fun arrowPath(offsetX: Float, offsetY: Float): Path = Path().apply {
+            moveTo(w * 0.35f + offsetX, h * 0.12f + offsetY)
+            lineTo(w * 0.65f + offsetX, h * 0.12f + offsetY)
+            lineTo(w * 0.65f + offsetX, h * 0.50f + offsetY)
+            lineTo(w * 0.86f + offsetX, h * 0.50f + offsetY)
+            lineTo(w * 0.50f + offsetX, h * 0.90f + offsetY)
+            lineTo(w * 0.14f + offsetX, h * 0.50f + offsetY)
+            lineTo(w * 0.35f + offsetX, h * 0.50f + offsetY)
+            close()
+        }
+
+        // Deep 3D bevel extrusion shadow
+        drawPath(
+            path = arrowPath(0f, h * 0.08f),
+            color = Color(0xFF450A0A)
+        )
+        // Lit crimson-to-red gradient face
+        drawPath(
+            path = arrowPath(0f, 0f),
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFCA5A5), NegativeRed, Color(0xFF991B1B)),
+                start = Offset(w * 0.2f, h * 0.1f),
+                end = Offset(w * 0.8f, h * 0.9f)
+            )
+        )
+        // Specular highlight rim
+        drawPath(
+            path = arrowPath(0f, 0f),
+            color = Color.White.copy(alpha = 0.72f),
+            style = Stroke(width = w * 0.055f, join = StrokeJoin.Round)
+        )
+    }
+}
+
+/**
+ * 3D-shaded Lockscreen Alert beacon bell with lightning wave accents.
+ */
+@Composable
+fun Icon3DAlertBell(
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        // 3D clapper base shadow
+        drawCircle(
+            color = Color(0xFF7F1D1D),
+            radius = w * 0.11f,
+            center = Offset(w * 0.50f, h * 0.83f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFFFEF08A), SolanaGold)),
+            radius = w * 0.09f,
+            center = Offset(w * 0.50f, h * 0.81f)
+        )
+
+        val bellPath = Path().apply {
+            moveTo(w * 0.50f, h * 0.14f)
+            cubicTo(w * 0.26f, h * 0.16f, w * 0.24f, h * 0.44f, w * 0.20f, h * 0.64f)
+            lineTo(w * 0.12f, h * 0.74f)
+            lineTo(w * 0.88f, h * 0.74f)
+            lineTo(w * 0.80f, h * 0.64f)
+            cubicTo(w * 0.76f, h * 0.44f, w * 0.74f, h * 0.16f, w * 0.50f, h * 0.14f)
+            close()
+        }
+
+        drawPath(
+            path = bellPath,
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFEF08A), WarningAmber, Color(0xFFDC2626)),
+                start = Offset(w * 0.2f, h * 0.15f),
+                end = Offset(w * 0.8f, h * 0.75f)
+            )
+        )
+        drawPath(
+            path = bellPath,
+            color = Color.White.copy(alpha = 0.65f),
+            style = Stroke(width = w * 0.045f, join = StrokeJoin.Round)
+        )
+    }
+}
+
+/**
+ * 3D isometric CategoryBasket cube icon for sector index swaps.
+ */
+@Composable
+fun Icon3DBasketCube(
+    modifier: Modifier = Modifier,
+    size: Dp = 26.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        val topFace = Path().apply {
+            moveTo(w * 0.50f, h * 0.10f)
+            lineTo(w * 0.88f, h * 0.30f)
+            lineTo(w * 0.50f, h * 0.50f)
+            lineTo(w * 0.12f, h * 0.30f)
+            close()
+        }
+        val leftFace = Path().apply {
+            moveTo(w * 0.12f, h * 0.30f)
+            lineTo(w * 0.50f, h * 0.50f)
+            lineTo(w * 0.50f, h * 0.90f)
+            lineTo(w * 0.12f, h * 0.70f)
+            close()
+        }
+        val rightFace = Path().apply {
+            moveTo(w * 0.88f, h * 0.30f)
+            lineTo(w * 0.50f, h * 0.50f)
+            lineTo(w * 0.50f, h * 0.90f)
+            lineTo(w * 0.88f, h * 0.70f)
+            close()
+        }
+
+        drawPath(topFace, brush = Brush.linearGradient(listOf(SolanaTeal, SolanaCyan)))
+        drawPath(leftFace, brush = Brush.linearGradient(listOf(SolanaPurple, Color(0xFF4C1D95))))
+        drawPath(rightFace, brush = Brush.linearGradient(listOf(SolanaGold, Color(0xFFB45309))))
+        listOf(topFace, leftFace, rightFace).forEach { face ->
+            drawPath(
+                path = face,
+                color = Color.White.copy(alpha = 0.45f),
+                style = Stroke(width = w * 0.035f, join = StrokeJoin.Round)
+            )
+        }
+    }
+}
+
+/**
+ * Gamified 3D pixel-game BUY boost icon: chunky emerald UP arrow with dark pixel outline & '+' heal sparks.
+ */
+@Composable
+fun Icon3DGameBuyBoost(
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        fun upPath(dx: Float, dy: Float): Path = Path().apply {
+            moveTo(w * 0.46f + dx, h * 0.12f + dy)
+            lineTo(w * 0.80f + dx, h * 0.50f + dy)
+            lineTo(w * 0.61f + dx, h * 0.50f + dy)
+            lineTo(w * 0.61f + dx, h * 0.86f + dy)
+            lineTo(w * 0.31f + dx, h * 0.86f + dy)
+            lineTo(w * 0.31f + dx, h * 0.50f + dy)
+            lineTo(w * 0.12f + dx, h * 0.50f + dy)
+            close()
+        }
+
+        // Pixel drop shadow
+        drawPath(upPath(w * 0.04f, h * 0.08f), color = RetroConsoleInk)
+        // Bright emerald gradient body
+        drawPath(
+            path = upPath(0f, 0f),
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFBBF7D0), Color(0xFF22C55E), Color(0xFF15803D))
+            )
+        )
+        // Crisp dark pixel-art outline
+        drawPath(
+            path = upPath(0f, 0f),
+            color = RetroConsoleInk,
+            style = Stroke(width = w * 0.075f, join = StrokeJoin.Miter)
+        )
+        // Mini pixel '+' spark top-right
+        val px = w * 0.80f
+        val py = h * 0.24f
+        drawLine(Color(0xFF86EFAC), Offset(px - w * 0.09f, py), Offset(px + w * 0.09f, py), strokeWidth = w * 0.075f)
+        drawLine(Color(0xFF86EFAC), Offset(px, py - h * 0.09f), Offset(px, py + h * 0.09f), strokeWidth = w * 0.075f)
+    }
+}
+
+/**
+ * Gamified 3D pixel-game SELL debuff icon: chunky crimson DOWN arrow with dark pixel outline & debuff accent.
+ */
+@Composable
+fun Icon3DGameSellDebuff(
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        fun downPath(dx: Float, dy: Float): Path = Path().apply {
+            moveTo(w * 0.31f + dx, h * 0.14f + dy)
+            lineTo(w * 0.61f + dx, h * 0.14f + dy)
+            lineTo(w * 0.61f + dx, h * 0.50f + dy)
+            lineTo(w * 0.80f + dx, h * 0.50f + dy)
+            lineTo(w * 0.46f + dx, h * 0.88f + dy)
+            lineTo(w * 0.12f + dx, h * 0.50f + dy)
+            lineTo(w * 0.31f + dx, h * 0.50f + dy)
+            close()
+        }
+
+        // Pixel drop shadow
+        drawPath(downPath(w * 0.04f, h * 0.08f), color = RetroConsoleInk)
+        // Crimson gradient body
+        drawPath(
+            path = downPath(0f, 0f),
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFFCA5A5), Color(0xFFEF4444), Color(0xFF991B1B))
+            )
+        )
+        // Crisp dark pixel-art outline
+        drawPath(
+            path = downPath(0f, 0f),
+            color = RetroConsoleInk,
+            style = Stroke(width = w * 0.075f, join = StrokeJoin.Miter)
+        )
+        // Mini downward debuff chevron accent
+        drawLine(Color(0xFFFCA5A5), Offset(w * 0.81f, h * 0.16f), Offset(w * 0.81f, h * 0.34f), strokeWidth = w * 0.07f)
+        drawLine(Color(0xFFFCA5A5), Offset(w * 0.74f, h * 0.27f), Offset(w * 0.81f, h * 0.36f), strokeWidth = w * 0.06f)
+        drawLine(Color(0xFFFCA5A5), Offset(w * 0.88f, h * 0.27f), Offset(w * 0.81f, h * 0.36f), strokeWidth = w * 0.06f)
+    }
+}
+
+/**
+ * Gamified 3D pixel-game Danger Warning Triangle ('!') inspired by the pixel asset sheet.
+ */
+@Composable
+fun Icon3DGameWarningTriangle(
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        fun triPath(dx: Float, dy: Float): Path = Path().apply {
+            moveTo(w * 0.50f + dx, h * 0.10f + dy)
+            lineTo(w * 0.90f + dx, h * 0.86f + dy)
+            lineTo(w * 0.10f + dx, h * 0.86f + dy)
+            close()
+        }
+
+        // Pixel drop shadow
+        drawPath(triPath(w * 0.03f, h * 0.07f), color = RetroConsoleInk)
+        // Warm golden-amber danger fill
+        drawPath(
+            path = triPath(0f, 0f),
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFFEF08A), SolanaGold, Color(0xFFF59E0B))
+            )
+        )
+        // Thick dark pixel-art border
+        drawPath(
+            path = triPath(0f, 0f),
+            color = RetroConsoleInk,
+            style = Stroke(width = w * 0.08f, join = StrokeJoin.Round)
+        )
+        // Bold crimson exclamation '!' inside triangle
+        drawLine(
+            color = Color(0xFFDC2626),
+            start = Offset(w * 0.50f, h * 0.34f),
+            end = Offset(w * 0.50f, h * 0.61f),
+            strokeWidth = w * 0.11f,
+            cap = StrokeCap.Square
+        )
+        drawRect(
+            color = Color(0xFFDC2626),
+            topLeft = Offset(w * 0.445f, h * 0.68f),
+            size = Size(w * 0.11f, h * 0.10f)
+        )
+    }
+}
+
+/**
+ * Gamified 3D pixel-game Magic Spark 4-point star for SL/TP Risk Shield controls.
+ */
+@Composable
+fun Icon3DGameMagicSpark(
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        fun starPath(cx: Float, cy: Float, outerR: Float, innerR: Float): Path = Path().apply {
+            moveTo(cx, cy - outerR)
+            lineTo(cx + innerR, cy - innerR)
+            lineTo(cx + outerR, cy)
+            lineTo(cx + innerR, cy + innerR)
+            lineTo(cx, cy + outerR)
+            lineTo(cx - innerR, cy + innerR)
+            lineTo(cx - outerR, cy)
+            lineTo(cx - innerR, cy - innerR)
+            close()
+        }
+
+        // Shadow & main 4-point spark
+        drawPath(
+            path = starPath(w * 0.48f, h * 0.55f, w * 0.36f, w * 0.12f),
+            color = RetroConsoleInk
+        )
+        val mainStar = starPath(w * 0.46f, h * 0.50f, w * 0.36f, w * 0.12f)
+        drawPath(
+            path = mainStar,
+            brush = Brush.linearGradient(listOf(Color(0xFFFEF08A), SolanaGold, WarningAmber))
+        )
+        drawPath(
+            path = mainStar,
+            color = RetroConsoleInk,
+            style = Stroke(width = w * 0.065f, join = StrokeJoin.Round)
+        )
+
+        // Top-right mini spark
+        val miniStar = starPath(w * 0.80f, h * 0.24f, w * 0.14f, w * 0.05f)
+        drawPath(miniStar, color = SolanaTeal)
+        drawPath(miniStar, color = RetroConsoleInk, style = Stroke(width = w * 0.045f, join = StrokeJoin.Round))
+    }
+}
+
+/**
+ * Gamified 3D pixel-game Loot Bag / Balance Drop icon for Trade Size & Insufficient Balance Quest Guard.
+ */
+@Composable
+fun Icon3DGameLootBag(
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        val bagPath = Path().apply {
+            moveTo(w * 0.34f, h * 0.16f)
+            lineTo(w * 0.66f, h * 0.16f)
+            lineTo(w * 0.58f, h * 0.30f)
+            cubicTo(w * 0.86f, h * 0.38f, w * 0.88f, h * 0.82f, w * 0.72f, h * 0.88f)
+            lineTo(w * 0.28f, h * 0.88f)
+            cubicTo(w * 0.12f, h * 0.82f, w * 0.14f, h * 0.38f, w * 0.42f, h * 0.30f)
+            close()
+        }
+
+        // Bag shadow
+        drawOval(
+            color = RetroConsoleInk.copy(alpha = 0.55f),
+            topLeft = Offset(w * 0.20f, h * 0.82f),
+            size = Size(w * 0.60f, h * 0.12f)
+        )
+        // Golden pouch fill
+        drawPath(
+            path = bagPath,
+            brush = Brush.verticalGradient(listOf(Color(0xFFFDE68A), Color(0xFFF59E0B), Color(0xFFB45309)))
+        )
+        drawPath(
+            path = bagPath,
+            color = RetroConsoleInk,
+            style = Stroke(width = w * 0.07f, join = StrokeJoin.Round)
+        )
+        // Red tie ribbon
+        drawLine(
+            color = NegativeRed,
+            start = Offset(w * 0.35f, h * 0.31f),
+            end = Offset(w * 0.65f, h * 0.31f),
+            strokeWidth = w * 0.09f,
+            cap = StrokeCap.Round
+        )
+        // Glowing cyan gem emblem in bag center
+        val gemPath = Path().apply {
+            moveTo(w * 0.50f, h * 0.44f)
+            lineTo(w * 0.64f, h * 0.60f)
+            lineTo(w * 0.50f, h * 0.76f)
+            lineTo(w * 0.36f, h * 0.60f)
+            close()
+        }
+        drawPath(gemPath, brush = Brush.linearGradient(listOf(Color(0xFFE0F2FE), SolanaCyan, Color(0xFF0284C7))))
+        drawPath(gemPath, color = RetroConsoleInk, style = Stroke(width = w * 0.05f, join = StrokeJoin.Round))
+    }
+}
+

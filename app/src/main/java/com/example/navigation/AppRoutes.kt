@@ -21,4 +21,7 @@ sealed interface AppRoute {
 
     @Serializable
     data object Wallet : AppRoute
+
+    @Serializable
+    data object LockscreenAlert : AppRoute
 }

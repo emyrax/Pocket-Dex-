@@ -2,7 +2,7 @@
   <img src="docs/pocketdex_logo.png" alt="PocketDEX Transparent Cyber-Lynx Mascot Logo" width="160" />
 
   <h1>PocketDEX</h1>
-  <p><strong>Best Gamified Retro-style Native Solana Mobile Handheld Trading Terminal &amp; Tactile Execution Engine</strong></p>
+  <p><strong>The Native Solana Mobile Handheld Trading Terminal &amp; Tactile Execution Engine</strong></p>
   <p>
     Built natively in Kotlin + Jetpack Compose for <strong>Solana Mobile Seeker</strong> and powered end-to-end by
     <strong>CoinGecko</strong>, <strong>GeckoTerminal</strong>, <strong>Jupiter v6</strong>, and <strong>Mobile Wallet Adapter (MWA 2.1.1)</strong>.
@@ -17,11 +17,13 @@
 
 ---
 
-## Quick Submission Links (Solana Mobile × CoinGecko Track)
+## Quick Submission Links (Superteam Earn — Solana Mobile × CoinGecko Track)
 
 | Artifact | Status / Link |
 | :--- | :--- |
-| **Installable Android APK** | [`app/build/outputs/apk/debug/app-debug.apk`](app/build/outputs/apk/debug/app-debug.apk) &bull; `[GitHub Release APK Link — Add Tag URL Before Final Submit]` 
+| **Installable Android APK** | [`app/build/outputs/apk/debug/app-debug.apk`](app/build/outputs/apk/debug/app-debug.apk) &bull; [`releases/app-debug.apk`](releases/app-debug.apk) &bull; [Direct GitHub APK](https://github.com/emyrax/Pocket-Dex-/blob/main/app/build/outputs/apk/debug/app-debug.apk) |
+| **3-Minute Demo Video (Phone Capture)** | `[3-Minute Demo Video URL (YouTube / Loom / Drive) — Record on Android/Seeker Device]` |
+| **Source Repository** | [https://github.com/emyrax/Pocket-Dex-](https://github.com/emyrax/Pocket-Dex-) (`main` branch) |
 | **Package / Application ID** | `com.aistudio.pocketdex.kzvqmr` (`minSdk 24` / `targetSdk 36`) |
 | **Build Window Declaration** | **Greenfield Hackathon Build (Dec 1 – Dec 15)** — Engineered from scratch for this track. |
 
@@ -31,15 +33,23 @@
 
 Desktop DEX aggregators cram 40 charts, floating sidebars, and copy-pasted browser iframes onto a 6.5-inch screen. When a Solana token moves 25% in three minutes while you are away from your desk, mobile web wrappers fail on latency, touch precision, and signing ergonomics.
 
-**PocketDEX** reimagines the phone itself as a purpose-built  **pocket trading console to make trading fun 😊 and easily accessible to all** .:
+**PocketDEX** reimagines the phone itself as a purpose-built **pocket trading console**:
 
 - **The Problem:** Mobile traders suffer a **4-step friction tax** (open mobile browser -> connect clunky wallet extension -> lose screen space to chrome -> approve blind swaps without Stop-Loss/Take-Profit targets or tick-level feedback).
-- **The Solution:** A **one-handed, zero-wrapper native Android terminal** where **70%+ of the viewport** is dedicated to a high-contrast TradingView-style candlestick viewport driven by live CoinGecko + GeckoTerminal feeds, paired with A Retro-style Gamified experience, haptic detents, risk-management guardrails (`SL / TP`), and single-tap hardware wallet signing via **Seeker Seed Vault / MWA**.
-- **Target User:** Newbie traders , Active Solana mobile traders, memecoin/DePIN momentum scalpers, and Solana Seeker hardware owners who check markets 30+ times a day and execute real on-chain swaps on the move.
+- **The Solution:** A **one-handed, zero-wrapper native Android terminal** where **70%+ of the viewport** is dedicated to a high-contrast TradingView-style candlestick viewport driven by live CoinGecko + GeckoTerminal feeds, paired with a **3D arcade joystick**, **3D directional Buy/Sell switches**, haptic detents, risk-management guardrails (`SL / TP`), **LockscreenAlert Widget Triggers**, **CategoryBasket** 1-tap sector index swaps, and hardware wallet signing locked cleanly on **Solana Devnet** via **Seeker Seed Vault / MWA**.
+- **Target User:** Active Solana mobile traders, memecoin/DePIN momentum scalpers, newcomers intimidated by desktop multi-tab DEXs, and Solana Seeker hardware owners who check markets 30+ times a day.
 - **Business Model & Unit Economics:**
-  1. **Jupiter Integrator Fee Routing (Sustainable Take Rate):** Zero-markup transparent routing or configurable 5–15 bps protocol integrator fee on Mainnet swaps settled atomically inside the user-signed Jupiter v6 transaction.
+  1. **Aggregator Fee Routing (Sustainable Take Rate):** Zero-markup transparent routing or configurable 5–15 bps protocol integrator fee on production swaps settled atomically inside the user-signed transaction.
   2. **Seeker & SKR Hardware Loyalty Tier:** On-chain verification of the **Seeker Genesis Token (SGT)** and **SKR** balance unlocks zero-platform-fee execution, faster sub-minute refresh cadences via proxy tiers, and priority RPC routing.
-  3. **Pro Telemetry Subscription:** Power-user tier for hosted CoinGecko Analyst/Pro proxy endpoints, multi-pair alerts, and hardware-signed on-chain performance attestations.
+  3. **Pro Telemetry Subscription:** Power-user tier for hosted CoinGecko Analyst/Pro proxy endpoints, multi-pair lockscreen alerts, thematic CategoryBasket rebalancing, and hardware-signed on-chain performance attestations.
+
+### Gamified, Robinhood-Style Handheld DEX (Core MVP Philosophy)
+> **"PocketDEX brings a gamified, Robinhood-style handheld trading experience to Solana DeFi—turning intimidating multi-tab DEX charts, slippage tables, and swap dialogs into an intuitive, arcade-clean MVP that any newcomer can master in seconds."**
+
+Conventional DEXs bury beginners under nested orderbooks, 12 competing browser tabs, raw token mint hashes, and cryptic gas sliders. **As a core MVP feature, PocketDEX makes on-chain trading playful, tactile, and accessible:**
+- **Zero-Tab Console Ergonomics:** Everything needed to trade lives on one handheld screen—a **70%+ LCD chart**, a **3D Arcade Joystick (`15s`–`1d`)**, **3D Green Up (`BUY`) / Red Down (`SELL`)** hardware buttons, a prominent red **`LOCKSCREEN ALERT`** button, instant `$` size & Sell `%` presets, and visual **Stop-Loss / Take-Profit** brackets.
+- **Gamified Progression & Sensory Feedback:** Unlocked milestones (volume tiers, win streaks, SGT hardware verification), synthesized 8-bit/modern chime audio cues, and real haptic joystick detents reward disciplined trading rather than overwhelming newbies with spreadsheets.
+- **One-Tap Diversification via CategoryBasket:** Instead of forcing beginners to research 20 micro-caps individually, **CategoryBasket** lets users tap a sector (*Memes*, *DePIN*, *Solana AI*, *DeFi*, *Liquid Staking*, *Gaming*) powered by CoinGecko `/coins/categories` and execute a weighted basket in one Devnet MWA signature.
 
 ### Why PocketDEX Is Deeply Useful (Real Problem → Daily Edge)
 Every active Solana trader checks token prices on their phone 20–40 times per day, yet executing a disciplined swap away from a desktop currently means either:
@@ -47,14 +57,12 @@ Every active Solana trader checks token prices on their phone 20–40 times per 
 - **Handing custody of private keys to opaque Telegram bots**, losing visual candlestick context and Stop-Loss / Take-Profit discipline.
 
 PocketDEX fixes the real daily pain for mobile-first Solana traders:
-- **Gamified Retro-style Experience:**
-were traders see trading as a game 🎯 , the burnout decline hence improves their winning rate.
 - **Sub-5-Second Execution Loop:** Launch straight into a 70%+ candlestick viewport, step your USD trade size (`$25` → `$2,500`), inspect live pool liquidity tiers (`HIGH` / `MEDIUM` / `LOW` powered by GeckoTerminal reserves), arm **SL / TP risk brackets**, and tap **Buy** or **Sell** for direct hardware-keyed **MWA / Seed Vault** signing.
 - **Visual Trade Accountability:** Unlike blind swap forms, PocketDEX anchors every executed trade directly onto the live candlestick chart with green `▲ BUY` and red `▼ SELL` pointers plus projected Stop-Loss and Take-Profit price lines—eliminating "where did I enter?" guesswork on mobile.
 - **Instant Portfolio Audit & Exit:** On the Portfolio tab, traders see real Token-2022/SPL holdings priced live by CoinGecko and can unwind any position back into USDC in one tap via Jupiter v6.
 
 ### Will Users Come Back Next Week? (Day-7 & Weekly Retention Loops)
-Yes—PocketDEX is engineered for **Gamified habitual weekly and daily return**, not one-time hackathon curiosity:
+Yes—PocketDEX is engineered for **habitual weekly and daily return**, not one-time hackathon curiosity:
 1. **Live Portfolio & Holding Valuation Check-Ins:** Because **Portfolio** tracks real on-chain SPL/Token-2022 balances, SOL equity, **SKR** rewards, and CoinGecko 24h changes in one clean OLED view, users return daily to monitor unrealized moves and one-tap exit into USDC.
 2. **Chart-Anchored Open Risk Brackets & Entry Memory:** Traders who enter positions via PocketDEX keep coming back to watch their plotted green/red entry pointers and SL/TP horizontal lines against live `15s`–`1d` CoinGecko/GeckoTerminal candles.
 3. **Muscle-Memory Tactile Speed:** Once a trader experiences zero-look timeframe switching via the haptic `RotaryTimeframeDial` (`15s`–`1d`) paired with `HIDE / SHOW NAV` full-viewport charting, going back to sluggish mobile web tabs feels broken.
@@ -84,23 +92,24 @@ A web app, Chrome extension, or cross-platform WebView wrapper **fundamentally c
 > **Our Core Promise to Solana Mobile:** PocketDEX is *not* a React Native / WebView port of a desktop web app. It was architected strictly through the **phone-only lens** — taking full advantage of Android edge-to-edge rendering, hardware haptic motors, Media3/AudioTrack synthesis, and native Mobile Wallet Adapter signing.
 
 ### Why It Only Makes Sense on a Phone
-1. **Thumb-Arc Ergonomics & Console Split (`70%+` Graph Viewport):** The upper LCD bezel occupies 70–73% of the screen while the compact lower hardware deck puts **Buy**, **Sell**, **SL/TP**, **Rotary Timeframe Dial (`15s` -> `1d`)**, **Order Stepper (`↑ / ↓`)**, and **Connect Wallet** strictly in the lower thumb zone. A collapsible yellow-and-black pill navigation bar (`HIDE / SHOW NAV`) expands the trading surface on demand.
-2. **Haptic + Acoustic Muscle Memory:** Every tick of `RotaryTimeframeDial` fires `HapticFeedbackType.TextHandleMove` synchronized with synthesized retro 8-bit / modern chime pulses (`SoundCueManager.kt`), letting traders switch timeframes or confirm order steps by feel without taking their eyes off the candles.
-3. **Hardware Keystore Custody via Seed Vault:** Native Android intents launch MWA 2.1.1 / Seeker Connect directly into Seed Vault or Phantom/Solflare—no clipboard seed pasting, no browser extension popups.
+1. **Thumb-Arc Ergonomics & Console Split (`70%+` Graph Viewport):** The upper LCD bezel occupies 70–73% of the screen while the compact lower hardware deck puts **3D Green/Red Buy & Sell (`▲/▼`)**, the **Large Red `LOCKSCREEN ALERT` Button**, **SL/TP**, the **3D Arcade Joystick (`15s` -> `1d`)**, **Order Stepper (`↑ / ↓`)**, and **Connect Devnet Wallet** strictly in the lower thumb zone. A collapsible yellow-and-black pill navigation bar (`HIDE / SHOW NAV`) expands the trading surface on demand.
+2. **Android Lockscreen & Homescreen Widget Triggers (`LockscreenAlert`):** `PocketDexAlertWidgetProvider` (`android:widgetCategory="home_screen|keyguard"`) + `VISIBILITY_PUBLIC` lockscreen notifications watch CoinGecko `/coins/top_gainers_losers` spikes and deep-link straight from the lockscreen into **Seeker Connect / MWA** fast-trade execution on Devnet.
+3. **Haptic + Acoustic Muscle Memory:** Every directional tilt of the Joystick fires `HapticFeedbackType.TextHandleMove` synchronized with synthesized retro 8-bit / modern chime pulses (`SoundCueManager.kt`), letting traders switch timeframes or confirm order steps by feel without taking their eyes off the candles.
+4. **Hardware Keystore Custody via Seed Vault:** Native Android intents launch MWA 2.1.1 / Seeker Connect directly into Seed Vault or Phantom/Solflare—no clipboard seed pasting, no browser extension popups.
 
 ### How Solana Mobile & On-Chain Programs Are Integrated (`SolanaDevnetManager.kt`)
-PocketDEX interacts directly with real Solana RPC nodes (`Mainnet-Beta` & `Devnet`), zero mock state:
+PocketDEX locks all wallet sessions and transaction execution strictly to **Solana Devnet** (`https://api.devnet.solana.com`), zero mock state:
 
 | Layer / Program | On-Chain Address / SDK | Exact Usage in PocketDEX |
 | :--- | :--- | :--- |
-| **Mobile Wallet Adapter** | `com.solanamobile:mobile-wallet-adapter-clientlib-ktx:2.1.1` | Native `transact(ActivityResultSender)` session authorization, auth token reuse, and Base58 pubkey capture (`WalletActionOutcome`). |
-| **Seeker Connect Link** | `com.solanamobile:seeker-connect:0.2.0` | Detects certified Seeker Seed Vault availability via `MwaSeekerLink.walletAvailability(SeekerConnectConfig)` before connection. |
-| **Seeker Genesis Token (SGT)** | `GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te` | Real-time Token-2022 inspection (`getTokenAccountsByOwner` + `getAccountInfo` `jsonParsed`) checking zero-decimal mints for SGT `mintAuthority`, `tokenGroupMember.group`, `groupMemberPointer`, and `tokenMetadata.updateAuthority`. Verified live on Portfolio & Wallet screens! |
+| **Mobile Wallet Adapter** | `com.solanamobile:mobile-wallet-adapter-clientlib-ktx:2.1.1` | Native `transact(ActivityResultSender)` session authorization locked to `Solana.Devnet`, auth token reuse, and Base58 pubkey capture (`WalletActionOutcome`). |
+| **Seeker Connect Link** | `com.solanamobile:seeker-connect:0.2.0` | Detects certified Seeker Seed Vault availability via `MwaSeekerLink.walletAvailability(SeekerConnectConfig)` before connection and widget fast-trade launches. |
+| **Seeker Genesis Token (SGT)** | `GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te` | Real-time Token-2022 inspection (`getTokenAccountsByOwner` + `getAccountInfo` `jsonParsed`) checking zero-decimal mints for SGT verification. |
 | **SKR Ecosystem Token** | `SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3` | Reads live SPL balance for SKR alongside SGT status inside Portfolio & Wallet cards. |
-| **Jupiter Aggregator v6** | `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4` | Live quotes (`lite-api.jup.ag/swap/v1/quote`) + swap transaction serialization (`swap/v1/swap`), signed atomically via MWA/Seed Vault and broadcast via `sendTransaction` + signature polling. |
-| **SPL Token & Token-2022** | `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA` / `TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb` | Queries both legacy SPL and Token-2022 accounts to surface USDC liquidity, SOL equity, and every non-zero wallet holding. |
+| **CategoryBasket & Order Attestations** | `MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr` + `ComputeBudget111111111111111111111111111111` | Signs & confirms real Solana Devnet single-order, **CategoryBasket** multi-constituent sector index orders (`PocketDEX:BASKET:...`), and milestone attestations verifiable on Solana Devnet Explorer. |
+| **Jupiter Quote Impact Telemetry** | `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4` | Live liquidity/price-impact preview alongside CoinGecko pool reserves prior to Devnet signing. |
+| **SPL Token & Token-2022** | `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA` / `TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb` | Queries Devnet SPL & Token-2022 balances, 1 SOL Devnet Faucet airdrops, and recent confirmed signatures. |
 | **Bonfida `.sol` SNS** | `getProgramAccounts` + SHA-256 domain hashing | Allows any judge or user to type `toly.sol` (or any Base58 key) in **Watch Mode** to audit real SPL holdings and recent signatures immediately. |
-| **SPL Memo & ComputeBudget** | `MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr` | Writes real on-chain trade attestations & unlocked milestone claims on Devnet/Mainnet verifiable on Solana Explorer. |
 
 ### Solana dApp Store Readiness Checklist
 - **Adaptive Monochrome & Full-Color Brand Identity:** Custom cyber-lynx foreground emblem matched to `#0E1420` adaptive background (`mipmap-anydpi-v26/ic_launcher.xml`, all 5 DPI densities + round icons).
@@ -117,17 +126,21 @@ PocketDEX interacts directly with real Solana RPC nodes (`Mainnet-Beta` & `Devne
 
 | CoinGecko / GeckoTerminal Endpoint | Where It Runs in PocketDEX | Product Decision Driven by This Data |
 | :--- | :--- | :--- |
-| **`/api/v3/coins/categories`** | Markets Screen Category Chips | Dynamically syncs category health (`solana-ecosystem`, `solana-meme-coins`, `depin`, `artificial-intelligence`, `decentralized-finance-defi`, `liquid-staking-tokens`, `gaming`). |
-| **`/api/v3/coins/list?include_platform=true`** | Background SPL Mint Resolver | Resolves canonical Solana SPL mint addresses for every CoinGecko token ID so Jupiter v6 quotes always target authentic on-chain mints (never unverified lookalikes). |
+| **`/api/v3/coins/top_gainers_losers`** | LockscreenAlert Engine & Widget | Evaluates 24h top gainers & losers to trigger `VISIBILITY_PUBLIC` lockscreen alerts and populate the 1-tap `PocketDexAlertWidgetProvider` fast-trade widget. |
+| **`/api/v3/coins/categories`** | Markets Chips + **CategoryBasket** Screen | Dynamically syncs category health & powers 1-tap weighted sector baskets (*Memes*, *DePIN*, *Solana AI*, *DeFi*, *Liquid Staking*, *Gaming*). |
+| **`/api/v3/coins/list?include_platform=true`** | Background SPL Mint Resolver | Resolves canonical Solana SPL mint addresses for every CoinGecko token ID so quotes & orders always target authentic on-chain mints. |
 | **`/api/v3/coins/markets?category=solana-ecosystem`** | Markets Feed & Pair Selector | Populates live USD price, 24h delta %, market cap, 24h volume, and official token icons (`AsyncImage`). |
 | **`/api/v2/networks/solana/trending_pools` & `/pools`** | Markets + Liquidity Safety Engine | Pulls real DEX pool reserves (`reserve_in_usd`) and 24h pool volume to classify **HIGH / MEDIUM / LOW** liquidity tiers and drive `SlippageCalculator`. |
 | **`/api/v2/networks/solana/pools/{pool}/ohlcv/{tf}`** & **`/api/v3/coins/{id}/ohlc`** | Trading Deck Chart Viewport | Renders real multi-timeframe candlesticks (`15s` live tick merge, `1m`, `5m`, `15m`, `1h`, `4h`, `1d`) with interactive OHLC crosshair & SL/TP overlays. |
 | **`/api/v3/simple/price`** & **`/api/v3/simple/token_price/solana`** | Live Spot Loop & Portfolio Screen | Streams 8–10s live spot ticks for the active chart and prices every SPL token account held in the user's connected wallet (`usdcValue = uiAmount * cgUsdPrice`). |
 | **`/api/v2/networks/solana/pools/{pool}/trades`** | Ranks / On-Chain Flow Tape | Streams real trader addresses, buy/sell flow, USD size, and clickable Solana Explorer transaction links. |
 
+Built cleanly using official CoinGecko AI engineering documentation: [CoinGecko Agent Skill](https://docs.coingecko.com/ai-integration/agent-skill) and [CoinGecko Docs MCP](https://docs.coingecko.com/ai-integration/docs-mcp).
+
 ### CoinGecko Attribution Compliance Matrix
-All price, pool, and valuation surfaces strictly display visible, legible (`>= 10sp`) attribution linked directly to **`https://www.coingecko.com/en/api`**:
+All price, pool, widget, basket, and valuation surfaces strictly display visible, legible (`>= 10sp`) attribution linked directly to **`https://www.coingecko.com/en/api`**:
 - **Trading Deck (`UsdcChartViewport`):** Clickable `Powered by CoinGecko ↗` overlay inside the chart LCD + Pair Selector sheet header badge.
+- **LockscreenAlert & CategoryBasket (`LockscreenAlertScreen`):** Prominent `Powered by CoinGecko ↗` attribution on both the Widget Triggers & Sector Basket cards.
 - **Markets (`MarketsScreen`):** Prominent `Powered by CoinGecko • GeckoTerminal ↗` badge directly above the live token list.
 - **Portfolio (`PortfolioScreen`):** `Powered by CoinGecko ↗` badge directly beneath wallet equity / SGT / SKR valuation cards.
 - **On-Chain Tape (`RanksScreen`):** `Powered by CoinGecko • GeckoTerminal ↗` badge directly above the live DEX pool trade tape.
@@ -136,12 +149,12 @@ All price, pool, and valuation surfaces strictly display visible, legible (`>= 1
 ### Zero-Key Security Pattern (Included `/proxy/` Server for CoinGecko Analyst / Pro Keys)
 Mobile APKs can be decompiled (`apktool` / `jadx`). **PocketDEX never embeds a CoinGecko API key in the APK**—strictly obeying the hackathon's *"Keep your API key out of the APK"* security requirement.
 
-Out of the box, PocketDEX runs against public CoinGecko v3 + GeckoTerminal v2 endpoints. When deploying with your **CoinGecko Analyst / Pro API key** (`x-cg-pro-api-key`) for higher rate limits and long-tail Solana Onchain pools (`/api/v3/onchain/networks/solana/...`), deploy the included zero-dependency Node server in [`proxy/`](proxy/server.mjs):
+Out of the box, PocketDEX runs against public CoinGecko v3 + GeckoTerminal v2 endpoints. When deploying with your **CoinGecko Analyst / Pro API key** (`x-cg-pro-api-key`) for higher rate limits, `/coins/top_gainers_losers`, and long-tail Solana Onchain pools (`/api/v3/onchain/networks/solana/...`), deploy the included zero-dependency Node server in [`proxy/`](proxy/server.mjs):
 
 ```bash
 cd proxy
 cp .env.example .env   # Paste COINGECKO_API_KEY=... and COINGECKO_TIER=analyst
-npm start              # Serves /api/categories, /api/markets, /api/prices, /api/pools/:addr, /api/trades/:addr
+npm start              # Serves /api/categories, /api/markets, /api/gainers-losers, /api/prices, /api/pools/:addr, /api/trades/:addr
 ```
 
 Then paste your hosted proxy URL (e.g. `https://your-proxy.onrender.com`) inside **Wallet & Settings -> Solana RPC & CoinGecko Proxy** and tap **Save & Sync Live Data**. Your Analyst key stays 100% server-side.
@@ -199,8 +212,8 @@ Then paste your hosted proxy URL (e.g. `https://your-proxy.onrender.com`) inside
 ### Local Build & Verification
 ```bash
 # 1. Clone the repository
-git clone <your-repo-url>
-cd PocketDEX
+git clone https://github.com/emyrax/Pocket-Dex-.git
+cd Pocket-Dex-
 
 # 2. Configure optional CoinGecko proxy environment (never commit .env!)
 cp .env.example .env
@@ -210,7 +223,7 @@ gradle :app:testDebugUnitTest
 
 # 4. Build the installable debug APK
 gradle :app:assembleDebug
-# Output: app/build/outputs/apk/debug/app-debug.apk
+# Output: app/build/outputs/apk/debug/app-debug.apk (mirrored to releases/app-debug.apk)
 ```
 
 ### Testing Real Wallets & Seeker Hardware Verification

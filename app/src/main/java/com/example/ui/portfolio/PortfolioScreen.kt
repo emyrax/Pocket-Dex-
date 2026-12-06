@@ -322,7 +322,7 @@ fun PortfolioScreen(
                     items(wallet.holdings, key = { it.tokenAccountAddress }) { holding ->
                         OnChainHoldingCard(
                             holding = holding,
-                            canSign = wallet.canSignTransactions && cluster == SolanaCluster.MAINNET_BETA,
+                            canSign = wallet.canSignTransactions,
                             onSwapToUsdc = { onSwapHoldingToUsdc(holding.mintAddress) },
                             onOpenMintExplorer = {
                                 val url = SolanaDevnetManager.explorerAddressUrl(holding.mintAddress, cluster)
@@ -472,7 +472,7 @@ private fun OnChainHoldingCard(
                     .testTag("swap_to_usdc_${holding.symbol}")
             ) {
                 Text(
-                    text = "Swap All to USDC (Jupiter v6)",
+                    text = "Sell Holding on Devnet (MWA)",
                     color = DarkCanvas,
                     style = MaterialTheme.typography.labelLarge
                 )

@@ -1,9 +1,12 @@
 package com.example.data.remote
 
 import com.example.domain.engine.SlippageCalculator
+import com.example.domain.model.BasketConstituent
 import com.example.domain.model.CandlePoint
+import com.example.domain.model.CategoryBasketPreset
 import com.example.domain.model.ChartTimeframe
 import com.example.domain.model.MarketCategory
+import com.example.domain.model.MarketMoverItem
 import com.example.domain.model.PoolTradeEntry
 import com.example.domain.model.SolanaCluster
 import com.example.domain.model.TokenPairUsdc
@@ -218,7 +221,7 @@ class MarketRepository {
 
     suspend fun fetchPoolLiveTrades(
         poolAddress: String,
-        cluster: SolanaCluster = SolanaCluster.MAINNET_BETA,
+        cluster: SolanaCluster = SolanaCluster.DEVNET,
         proxyBaseUrl: String = ""
     ): List<PoolTradeEntry> = withContext(Dispatchers.IO) {
         if (poolAddress.isBlank()) return@withContext emptyList()
@@ -256,6 +259,136 @@ class MarketRepository {
                 )
             }
         }.getOrDefault(emptyList())
+    }
+
+    suspend fun fetchTopGainersLosers(
+        tokens: List<TokenPairUsdc>,
+        proxyBaseUrl: String
+    ): List<MarketMoverItem> = withContext(Dispatchers.IO) {
+        val trimmedProxy = proxyBaseUrl.trim().trimEnd('/')
+        if (trimmedProxy.isNotEmpty()) {
+            val proxied = runCatching {
+                val raw = getJson("$trimmedProxy/api/gainers-losers") ?: return@runCatching emptyList<MarketMoverItem>()
+                val arr = json.parseToJsonElement(raw).jsonArray
+                arr.mapNotNull { el ->
+                    val obj = el.jsonObject
+                    val id = obj["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                    val sym = obj["symbol"]?.jsonPrimitive?.content?.uppercase() ?: return@mapNotNull null
+                    val name = obj["name"]?.jsonPrimitive?.content ?: sym
+                    val price = obj["priceUsd"]?.jsonPrimitive?.doubleOrNull
+                        ?: obj["usd"]?.jsonPrimitive?.doubleOrNull
+                        ?: return@mapNotNull null
+                    val ch24 = obj["change24hPct"]?.jsonPrimitive?.doubleOrNull
+                        ?: obj["usd_24h_change"]?.jsonPrimitive?.doubleOrNull
+                        ?: 0.0
+                    val vol = obj["volume24hUsd"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                    val mint = obj["mintAddress"]?.jsonPrimitive?.content ?: ""
+                    val img = obj["image"]?.jsonPrimitive?.content
+                    MarketMoverItem(
+                        tokenId = id,
+                        symbol = sym,
+                        name = name,
+                        priceUsd = price,
+                        change24hPct = ch24,
+                        volume24hUsd = vol,
+                        mintAddress = mint,
+                        iconUrl = img,
+                        isGainer = ch24 >= 0.0
+                    )
+                }
+            }.getOrDefault(emptyList())
+            if (proxied.isNotEmpty()) return@withContext proxied
+        }
+
+        // Fallback using live CoinGecko + GeckoTerminal market data already synced
+        val sourceTokens = if (tokens.isNotEmpty()) {
+            tokens
+        } else {
+            fetchMarkets(proxyBaseUrl = "", selectedCategoryName = "All").tokens
+        }
+
+        val topGainers = sourceTokens
+            .filter { it.change24hPct > 0.0 }
+            .sortedByDescending { it.change24hPct }
+            .take(8)
+        val topLosers = sourceTokens
+            .filter { it.change24hPct < 0.0 }
+            .sortedBy { it.change24hPct }
+            .take(6)
+
+        (topGainers + topLosers)
+            .distinctBy { it.id }
+            .sortedByDescending { kotlin.math.abs(it.change24hPct) }
+            .map { tok ->
+                MarketMoverItem(
+                    tokenId = tok.id,
+                    symbol = tok.symbol,
+                    name = tok.name,
+                    priceUsd = tok.priceUsdc,
+                    change24hPct = tok.change24hPct,
+                    volume24hUsd = tok.volume24hUsd,
+                    mintAddress = tok.mintAddress,
+                    iconUrl = tok.iconUrl,
+                    isGainer = tok.change24hPct >= 0.0
+                )
+            }
+    }
+
+    fun buildCategoryBaskets(
+        tokens: List<TokenPairUsdc>,
+        categories: List<MarketCategory>
+    ): List<CategoryBasketPreset> {
+        if (tokens.isEmpty()) return emptyList()
+        val themeMeta = listOf(
+            Triple("solana-meme-coins", "Memes", "High-beta Solana meme momentum basket"),
+            Triple("depin", "DePIN", "Decentralized physical infrastructure & IoT tokens"),
+            Triple("artificial-intelligence", "Solana AI", "Autonomous agents & compute networks on Solana"),
+            Triple("decentralized-finance-defi", "DeFi", "Core Solana DEXs, lending, and aggregator rails"),
+            Triple("liquid-staking-tokens", "Liquid Staking", "SOL yield-bearing LST ecosystem index"),
+            Triple("gaming", "Gaming", "Solana Web3 gaming & metaverse ecosystems")
+        )
+        val catChangeByName = categories.associate { it.name.lowercase() to it.marketCapChange24h }
+
+        return themeMeta.mapNotNull { (catId, displayName, tagline) ->
+            val matching = tokens.filter { it.category.equals(displayName, ignoreCase = true) }
+                .sortedByDescending { it.marketCapUsd.takeIf { mc -> mc > 0.0 } ?: it.volume24hUsd }
+                .take(4)
+            val fallbackBasket = if (matching.size >= 2) {
+                matching
+            } else {
+                tokens.sortedByDescending { it.volume24hUsd }.take(4)
+            }
+            if (fallbackBasket.isEmpty()) return@mapNotNull null
+
+            val weightsRaw = fallbackBasket.map { max(it.marketCapUsd.takeIf { mc -> mc > 0.0 } ?: it.volume24hUsd, 1.0) }
+            val sumWeights = weightsRaw.sum().coerceAtLeast(1.0)
+            val intWeights = weightsRaw.map { ((it / sumWeights) * 100.0).toInt().coerceAtLeast(10) }.toMutableList()
+            val diff = 100 - intWeights.sum()
+            if (intWeights.isNotEmpty()) {
+                intWeights[0] = (intWeights[0] + diff).coerceAtLeast(10)
+            }
+
+            val constituents = fallbackBasket.mapIndexed { idx, tok ->
+                BasketConstituent(
+                    tokenId = tok.id,
+                    symbol = tok.symbol,
+                    name = tok.name,
+                    mintAddress = tok.mintAddress,
+                    priceUsdc = tok.priceUsdc,
+                    change24hPct = tok.change24hPct,
+                    weightPct = intWeights[idx],
+                    iconUrl = tok.iconUrl
+                )
+            }
+            CategoryBasketPreset(
+                categoryId = catId,
+                categoryName = displayName,
+                tagline = tagline,
+                marketCapChange24h = catChangeByName[displayName.lowercase()]
+                    ?: constituents.sumOf { it.change24hPct * (it.weightPct / 100.0) },
+                constituents = constituents
+            )
+        }
     }
 
     suspend fun resolveBestPoolAddress(token: TokenPairUsdc): String = withContext(Dispatchers.IO) {

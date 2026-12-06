@@ -127,6 +127,7 @@ fun TradingDeckScreen(
     onSwitchCluster: (SolanaCluster) -> Unit,
     onRetryMarketFeed: () -> Unit,
     onOpenWalletSettings: () -> Unit,
+    onOpenLockscreenAlerts: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showPairSheet by remember { mutableStateOf(false) }
@@ -137,7 +138,7 @@ fun TradingDeckScreen(
     val activeToken = uiState.activeToken
     val screenWeightFraction = if (isBottomNavVisible) 0.70f else 0.73f
     val navClearance by animateDpAsState(
-        targetValue = if (isBottomNavVisible) 56.dp else 26.dp,
+        targetValue = if (isBottomNavVisible) 56.dp else 4.dp,
         label = "deck_nav_clearance"
     )
 
@@ -184,6 +185,7 @@ fun TradingDeckScreen(
                             sellPercentOverride = uiState.sellPercentOverride,
                             onOpenPairSelector = { showPairSheet = true },
                             onOpenRiskSheet = { showRiskSheet = true },
+                            onOpenSizeSheet = { showSizeSheet = true },
                             onRetryFeed = onRetryMarketFeed,
                             onClearMarkers = onClearMarkers
                         )
@@ -213,52 +215,11 @@ fun TradingDeckScreen(
                             onOpenSizeSheet = { showSizeSheet = true },
                             onToggleAudio = onToggleAudio,
                             onOpenRiskSheet = { showRiskSheet = true },
+                            onOpenLockscreenAlerts = onOpenLockscreenAlerts,
                             onWalletButtonClick = { showWalletDeckSheet = true },
                             onToggleBottomNav = onToggleBottomNav
                         )
                     }
-                }
-            }
-        }
-
-        AnimatedVisibility(
-            visible = !isBottomNavVisible,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = 4.dp)
-        ) {
-            Surface(
-                color = Color(0xFF0A0A0D),
-                shape = RoundedCornerShape(50),
-                shadowElevation = 10.dp,
-                modifier = Modifier
-                    .testTag("show_bottom_nav_button")
-                    .minimumInteractiveComponentSize()
-                    .border(1.5.dp, RetroShellYellow, RoundedCornerShape(50))
-                    .clip(RoundedCornerShape(50))
-                    .clickable(onClick = onToggleBottomNav)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowUp,
-                        contentDescription = "Show bottom navigation",
-                        tint = RetroShellYellow,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = "SHOW NAV",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = RetroShellYellow
-                    )
                 }
             }
         }
@@ -449,34 +410,33 @@ fun TradingDeckScreen(
                     }
                 }
 
-                // Network Selector (Mainnet-Beta vs Devnet)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Locked Network Indicator (Solana Devnet)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(SolanaCyan.copy(alpha = 0.14f))
+                        .border(1.dp, SolanaCyan, RoundedCornerShape(10.dp))
+                        .clickable { onSwitchCluster(SolanaCluster.DEVNET) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    SolanaCluster.entries.forEach { cluster ->
-                        val active = uiState.walletState.cluster == cluster
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) SolanaCyan else DarkSurfaceElevated)
-                                .border(
-                                    1.dp,
-                                    if (active) SolanaCyan else DarkCardBorder,
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .clickable { onSwitchCluster(cluster) }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Solana ${cluster.label}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (active) DarkCanvas else TextPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Solana Devnet (Active)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = SolanaCyan,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "DEVNET LOCKED",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SolanaTeal,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
 
@@ -1196,7 +1156,7 @@ private fun RiskManagementSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf(2.0, 5.0, 10.0, 15.0, 25.0).forEach { preset ->
+                    listOf(5.0, 10.0, 15.0, 25.0, 50.0).forEach { preset ->
                         val selected = stopLossPct.roundToInt() == preset.roundToInt()
                         Box(
                             modifier = Modifier

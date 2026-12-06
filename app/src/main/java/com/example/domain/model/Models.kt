@@ -237,7 +237,7 @@ data class AudioConfig(
 data class WalletState(
     val isConnected: Boolean = false,
     val isReadOnly: Boolean = false,
-    val cluster: SolanaCluster = SolanaCluster.MAINNET_BETA,
+    val cluster: SolanaCluster = SolanaCluster.DEVNET,
     val publicKeyBase58: String? = null,
     val walletName: String? = null,
     val authToken: String? = null,
@@ -264,9 +264,9 @@ data class WalletState(
 
 @Serializable
 data class RiskConfig(
-    val enabled: Boolean = false,
-    val stopLossPct: Double = 5.0,
-    val takeProfitPct: Double = 15.0
+    val enabled: Boolean = true,
+    val stopLossPct: Double = 50.0,
+    val takeProfitPct: Double = 100.0
 ) {
     fun stopLossPriceFor(entryPrice: Double, side: TradeSide): Double? {
         if (!enabled || entryPrice <= 0.0 || stopLossPct <= 0.0) return null
@@ -302,6 +302,52 @@ data class EnteredTradeMarker(
 )
 
 @Serializable
+data class VolatilityAlertConfig(
+    val enabled: Boolean = true,
+    val thresholdPct: Double = 15.0,
+    val autoLaunchMwaFromWidget: Boolean = true,
+    val lastTriggeredSymbol: String? = null,
+    val lastTriggeredTokenId: String? = null
+)
+
+@Serializable
+data class MarketMoverItem(
+    val tokenId: String,
+    val symbol: String,
+    val name: String,
+    val priceUsd: Double,
+    val change24hPct: Double,
+    val volume24hUsd: Double = 0.0,
+    val mintAddress: String = "",
+    val iconUrl: String? = null,
+    val isGainer: Boolean = change24hPct >= 0.0
+)
+
+@Serializable
+data class BasketConstituent(
+    val tokenId: String,
+    val symbol: String,
+    val name: String,
+    val mintAddress: String,
+    val priceUsdc: Double,
+    val change24hPct: Double,
+    val weightPct: Int,
+    val iconUrl: String? = null
+)
+
+@Serializable
+data class CategoryBasketPreset(
+    val categoryId: String,
+    val categoryName: String,
+    val tagline: String,
+    val marketCapChange24h: Double,
+    val constituents: List<BasketConstituent>
+) {
+    val weightedChange24hPct: Double
+        get() = constituents.sumOf { it.change24hPct * (it.weightPct / 100.0) }
+}
+
+@Serializable
 data class PaperAccountSnapshot(
     val availableUsdc: Double = 0.0,
     val initialDepositUsdc: Double = 0.0,
@@ -309,6 +355,7 @@ data class PaperAccountSnapshot(
     val tradeHistory: List<TradeRecord> = emptyList(),
     val tradeMarkers: List<EnteredTradeMarker> = emptyList(),
     val riskConfig: RiskConfig = RiskConfig(),
+    val volatilityAlertConfig: VolatilityAlertConfig = VolatilityAlertConfig(),
     val winStreak: Int = 0,
     val bestWinStreak: Int = 0,
     val totalClosedTrades: Int = 0,
@@ -319,6 +366,6 @@ data class PaperAccountSnapshot(
     val claimedMilestoneSignatures: Map<String, String> = emptyMap(),
     val proxyBaseUrl: String = "",
     val customRpcUrl: String = "",
-    val preferredCluster: SolanaCluster = SolanaCluster.MAINNET_BETA,
+    val preferredCluster: SolanaCluster = SolanaCluster.DEVNET,
     val audioConfig: AudioConfig = AudioConfig()
 )

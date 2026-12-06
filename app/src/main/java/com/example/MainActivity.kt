@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,7 +26,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,7 +47,9 @@ import androidx.navigation.compose.rememberNavController
 import com.example.navigation.AppRoute
 import com.example.navigation.ClassicBottomNavBar
 import com.example.ui.PocketDexViewModel
+import com.example.ui.alerts.LockscreenAlertScreen
 import com.example.ui.audio.AudioScreen
+import com.example.ui.components.GamifiedInsufficientBalanceDialog
 import com.example.ui.markets.MarketsScreen
 import com.example.ui.portfolio.PortfolioScreen
 import com.example.ui.ranks.RanksScreen
@@ -55,20 +60,57 @@ import com.example.ui.theme.SolanaCyan
 import com.example.ui.theme.TextPrimary
 import com.example.ui.trading.TradingDeckScreen
 import com.example.ui.wallet.WalletScreen
+import com.example.widget.WidgetSnapshotStore
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
+
+data class WidgetLaunchAction(
+    val tokenId: String?,
+    val autoMwa: Boolean,
+    val openLockscreenScreen: Boolean,
+    val seq: Int
+)
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var activityResultSender: ActivityResultSender
+    private var deepLinkAction by mutableStateOf<WidgetLaunchAction?>(null)
+    private var intentSeq = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         activityResultSender = ActivityResultSender(this)
+        parseLaunchIntent(intent)
         enableEdgeToEdge()
         setContent {
             PocketDexTheme {
-                PocketDexAppRoot(activityResultSender = activityResultSender)
+                PocketDexAppRoot(
+                    activityResultSender = activityResultSender,
+                    widgetLaunchAction = deepLinkAction,
+                    onConsumeWidgetLaunch = { deepLinkAction = null }
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        parseLaunchIntent(intent)
+    }
+
+    private fun parseLaunchIntent(intent: Intent?) {
+        if (intent == null) return
+        val tokenId = intent.getStringExtra(WidgetSnapshotStore.EXTRA_ALERT_TOKEN_ID)
+        val autoMwa = intent.getBooleanExtra(WidgetSnapshotStore.EXTRA_AUTO_MWA, false)
+        val openAlert = intent.getBooleanExtra(WidgetSnapshotStore.EXTRA_OPEN_LOCKSCREEN_SCREEN, false)
+        if (!tokenId.isNullOrBlank() || autoMwa || openAlert) {
+            intentSeq += 1
+            deepLinkAction = WidgetLaunchAction(
+                tokenId = tokenId,
+                autoMwa = autoMwa,
+                openLockscreenScreen = openAlert,
+                seq = intentSeq
+            )
         }
     }
 }
@@ -76,6 +118,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun PocketDexAppRoot(
     activityResultSender: ActivityResultSender,
+    widgetLaunchAction: WidgetLaunchAction? = null,
+    onConsumeWidgetLaunch: () -> Unit = {},
     viewModel: PocketDexViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -89,6 +133,7 @@ fun PocketDexAppRoot(
         destination?.hasRoute<AppRoute.Ranks>() == true -> AppRoute.Ranks
         destination?.hasRoute<AppRoute.Audio>() == true -> AppRoute.Audio
         destination?.hasRoute<AppRoute.Wallet>() == true -> AppRoute.Wallet
+        destination?.hasRoute<AppRoute.LockscreenAlert>() == true -> AppRoute.LockscreenAlert
         else -> AppRoute.TradingDeck
     }
 
@@ -102,8 +147,26 @@ fun PocketDexAppRoot(
         }
     }
 
+    LaunchedEffect(widgetLaunchAction?.seq) {
+        val action = widgetLaunchAction ?: return@LaunchedEffect
+        viewModel.handleWidgetDeepLink(
+            tokenId = action.tokenId,
+            autoMwa = action.autoMwa,
+            sender = activityResultSender
+        )
+        if (action.openLockscreenScreen) {
+            navController.navigate(AppRoute.LockscreenAlert) {
+                launchSingleTop = true
+            }
+        } else {
+            navigateTopLevel(AppRoute.TradingDeck)
+        }
+        onConsumeWidgetLaunch()
+    }
+
     var isTradingBottomNavVisible by rememberSaveable { mutableStateOf(true) }
     val showFloatingBottomNav = currentRoute != AppRoute.Wallet &&
+        currentRoute != AppRoute.LockscreenAlert &&
         (currentRoute != AppRoute.TradingDeck || isTradingBottomNavVisible)
 
     Scaffold(
@@ -142,7 +205,8 @@ fun PocketDexAppRoot(
                         onDisconnectWallet = viewModel::disconnectWallet,
                         onSwitchCluster = viewModel::switchCluster,
                         onRetryMarketFeed = { viewModel.refreshMarkets(silent = false) },
-                        onOpenWalletSettings = { navController.navigate(AppRoute.Wallet) }
+                        onOpenWalletSettings = { navController.navigate(AppRoute.Wallet) },
+                        onOpenLockscreenAlerts = { navController.navigate(AppRoute.LockscreenAlert) }
                     )
                 }
 
@@ -210,6 +274,28 @@ fun PocketDexAppRoot(
                         onSaveEndpoints = viewModel::saveRpcAndProxyConfig
                     )
                 }
+
+                composable<AppRoute.LockscreenAlert> {
+                    LockscreenAlertScreen(
+                        uiState = uiState,
+                        onBack = { navController.popBackStack() },
+                        onUpdateAlertConfig = viewModel::updateVolatilityAlertConfig,
+                        onRefreshMovers = { viewModel.refreshGainersLosers(postLockscreenNotification = false) },
+                        onTriggerTestAlert = { mover -> viewModel.triggerTestLockscreenAlert(mover) },
+                        onFastTradeMover = { mover ->
+                            viewModel.selectToken(mover.tokenId)
+                            if (!uiState.walletState.canSignTransactions &&
+                                uiState.snapshot.volatilityAlertConfig.autoLaunchMwaFromWidget
+                            ) {
+                                viewModel.connectWallet(activityResultSender)
+                            }
+                            navigateTopLevel(AppRoute.TradingDeck)
+                        },
+                        onExecuteCategoryBasket = { basket, usdcAmount ->
+                            viewModel.executeCategoryBasket(activityResultSender, basket, usdcAmount)
+                        }
+                    )
+                }
             }
 
             AnimatedVisibility(
@@ -249,6 +335,17 @@ fun PocketDexAppRoot(
                 ClassicBottomNavBar(
                     currentRoute = currentRoute,
                     onNavigate = { route -> navigateTopLevel(route) }
+                )
+            }
+
+            uiState.insufficientBalanceDialog?.let { dialogState ->
+                GamifiedInsufficientBalanceDialog(
+                    state = dialogState,
+                    onDismiss = viewModel::dismissInsufficientBalanceDialog,
+                    onConnectWallet = { viewModel.connectWallet(activityResultSender) },
+                    onApplyMaxOrderUsdc = viewModel::setCustomOrderUsdc,
+                    onApplyMaxSellPct = { viewModel.setSellPercentOverride(100.0) },
+                    onOpenWalletAndFaucet = { navController.navigate(AppRoute.Wallet) }
                 )
             }
         }

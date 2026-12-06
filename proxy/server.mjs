@@ -331,6 +331,57 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, raw);
     }
 
+    if (pathname === "/api/gainers-losers") {
+      const catalog = await ensureSolanaMintCatalog();
+      try {
+        const gl = await fetchJsonCached(
+          `${CG_BASE}/coins/top_gainers_losers?vs_currency=usd&duration=24h`,
+          20_000
+        );
+        const combined = [...(gl?.top_gainers || []), ...(gl?.top_losers || [])];
+        const formatted = combined
+          .filter((item) => item?.id && Number(item?.usd || 0) > 0)
+          .map((item) => {
+            const sym = String(item.symbol || "").toUpperCase();
+            return {
+              id: item.id,
+              symbol: sym,
+              name: item.name || sym,
+              priceUsd: Number(item.usd || 0),
+              change24hPct: Number(item.usd_24h_change || 0),
+              volume24hUsd: Number(item.usd_24h_vol || 0),
+              mintAddress: catalog.byId.get(item.id) || catalog.bySymbol.get(sym)?.mint || "",
+              image: item.image || null
+            };
+          });
+        return sendJson(res, 200, formatted);
+      } catch {
+        // Fallback for non-Analyst tiers: compute 24h gainers & losers from Solana Ecosystem markets
+        const mkts = await fetchJsonCached(
+          `${CG_BASE}/coins/markets?vs_currency=usd&category=solana-ecosystem&order=volume_desc&per_page=50&page=1&sparkline=false&price_change_percentage=24h`,
+          20_000
+        );
+        const formatted = (Array.isArray(mkts) ? mkts : [])
+          .filter((m) => m?.id && Number(m?.current_price || 0) > 0)
+          .sort((a, b) => Math.abs(Number(b.price_change_percentage_24h || 0)) - Math.abs(Number(a.price_change_percentage_24h || 0)))
+          .slice(0, 14)
+          .map((m) => {
+            const sym = String(m.symbol || "").toUpperCase();
+            return {
+              id: m.id,
+              symbol: sym,
+              name: m.name || sym,
+              priceUsd: Number(m.current_price || 0),
+              change24hPct: Number(m.price_change_percentage_24h || 0),
+              volume24hUsd: Number(m.total_volume || 0),
+              mintAddress: catalog.byId.get(m.id) || catalog.bySymbol.get(sym)?.mint || "",
+              image: m.image || null
+            };
+          });
+        return sendJson(res, 200, formatted);
+      }
+    }
+
     return sendJson(res, 404, { error: "Not found" });
   } catch (err) {
     console.error("Proxy error:", err);
