@@ -29,36 +29,34 @@ class AppPreferencesStore(context: Context) {
     val accountSnapshotFlow: Flow<PaperAccountSnapshot> =
         appContext.dataStore.data.map { prefs ->
             val raw = prefs[accountSnapshotKey]
-            val parsed = if (raw.isNullOrBlank()) {
+            if (raw.isNullOrBlank()) {
                 PaperAccountSnapshot()
             } else {
                 runCatching { json.decodeFromString<PaperAccountSnapshot>(raw) }
                     .getOrElse { PaperAccountSnapshot() }
             }
-            parsed.copy(preferredCluster = com.example.domain.model.SolanaCluster.DEVNET)
         }
 
     val walletStateFlow: Flow<WalletState> =
         appContext.dataStore.data.map { prefs ->
             val raw = prefs[walletStateKey]
-            val parsed = if (raw.isNullOrBlank()) {
+            if (raw.isNullOrBlank()) {
                 WalletState()
             } else {
                 runCatching { json.decodeFromString<WalletState>(raw) }
                     .getOrElse { WalletState() }
             }
-            parsed.copy(cluster = com.example.domain.model.SolanaCluster.DEVNET)
         }
 
     suspend fun saveAccountSnapshot(snapshot: PaperAccountSnapshot) {
-        val encoded = json.encodeToString(snapshot.copy(preferredCluster = com.example.domain.model.SolanaCluster.DEVNET))
+        val encoded = json.encodeToString(snapshot)
         appContext.dataStore.edit { prefs ->
             prefs[accountSnapshotKey] = encoded
         }
     }
 
     suspend fun saveWalletState(walletState: WalletState) {
-        val encoded = json.encodeToString(walletState.copy(cluster = com.example.domain.model.SolanaCluster.DEVNET))
+        val encoded = json.encodeToString(walletState)
         appContext.dataStore.edit { prefs ->
             prefs[walletStateKey] = encoded
         }

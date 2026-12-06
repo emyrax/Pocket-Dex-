@@ -237,7 +237,7 @@ data class AudioConfig(
 data class WalletState(
     val isConnected: Boolean = false,
     val isReadOnly: Boolean = false,
-    val cluster: SolanaCluster = SolanaCluster.DEVNET,
+    val cluster: SolanaCluster = SolanaCluster.MAINNET_BETA,
     val publicKeyBase58: String? = null,
     val walletName: String? = null,
     val authToken: String? = null,
@@ -366,6 +366,6 @@ data class PaperAccountSnapshot(
     val claimedMilestoneSignatures: Map<String, String> = emptyMap(),
     val proxyBaseUrl: String = "",
     val customRpcUrl: String = "",
-    val preferredCluster: SolanaCluster = SolanaCluster.DEVNET,
+    val preferredCluster: SolanaCluster = SolanaCluster.MAINNET_BETA,
     val audioConfig: AudioConfig = AudioConfig()
 )

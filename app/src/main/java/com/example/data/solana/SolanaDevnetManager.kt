@@ -86,6 +86,7 @@ class SolanaDevnetManager {
         const val MEMO_PROGRAM_ID = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
         const val COMPUTE_BUDGET_PROGRAM_ID = "ComputeBudget111111111111111111111111111111"
         const val JUPITER_V6_PROGRAM_ID = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
+        const val WRAPPED_SOL_MINT = "So11111111111111111111111111111111111111112"
 
         const val SEEKER_GENESIS_GROUP_ADDRESS = "GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te"
         const val SKR_MINT_ADDRESS = "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3"
@@ -183,9 +184,11 @@ class SolanaDevnetManager {
         }.getOrNull()
 
         val installedMwaHandlers = runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("solana-wallet://v1/associate/local"))
+            val localIntent = Intent(Intent.ACTION_VIEW, Uri.parse("solana-wallet://v1/associate/local"))
+            val genericIntent = Intent(Intent.ACTION_VIEW, Uri.parse("solana-wallet://"))
             val flags = PackageManager.MATCH_DEFAULT_ONLY
-            context.packageManager.queryIntentActivities(intent, flags)
+            (context.packageManager.queryIntentActivities(localIntent, flags) +
+                context.packageManager.queryIntentActivities(genericIntent, flags))
                 .mapNotNull { it.loadLabel(context.packageManager).toString() }
                 .distinct()
         }.getOrDefault(emptyList())
@@ -198,17 +201,16 @@ class SolanaDevnetManager {
             linkAvailability == WalletAvailability.OTHER ->
                 "MWA Wallet Detected"
             else ->
-                "No MWA wallet installed on device • Use Watch Address or install Phantom/Solflare"
+                "Tap Connect to launch Seeker Seed Vault / MWA wallet (or use Watch Mode)"
         }
     }
 
     suspend fun connectWallet(
         sender: ActivityResultSender,
-        cluster: SolanaCluster = SolanaCluster.DEVNET,
+        cluster: SolanaCluster = SolanaCluster.MAINNET_BETA,
         existingAuthToken: String? = null
     ): WalletActionOutcome {
-        val activeCluster = SolanaCluster.DEVNET
-        walletAdapter.blockchain = Solana.Devnet
+        walletAdapter.blockchain = if (cluster == SolanaCluster.MAINNET_BETA) Solana.Mainnet else Solana.Devnet
         walletAdapter.authToken = existingAuthToken
 
         val result = walletAdapter.transact(sender) { authResult ->
@@ -228,12 +230,12 @@ class SolanaDevnetManager {
                     WalletState(
                         isConnected = true,
                         isReadOnly = false,
-                        cluster = activeCluster,
+                        cluster = cluster,
                         publicKeyBase58 = pubKey,
                         walletName = label,
                         authToken = token,
                         isBusy = false,
-                        statusMessage = "Authorized via MWA on Solana Devnet"
+                        statusMessage = "Authorized via MWA on Solana ${cluster.label}"
                     )
                 )
             }
@@ -486,44 +488,52 @@ class SolanaDevnetManager {
         userPublicKeyBase58: String,
         quoteResponseJson: String
     ): WalletActionOutcome {
-        val swapTxBase64 = withContext(Dispatchers.IO) {
-            runCatching {
-                val quoteObj = json.parseToJsonElement(quoteResponseJson).jsonObject
-                val payload = buildJsonObject {
-                    put("userPublicKey", userPublicKeyBase58)
-                    put("quoteResponse", quoteObj)
-                    put("wrapAndUnwrapSol", true)
-                    put("dynamicComputeUnitLimit", true)
-                    putJsonObject("prioritizationFeeLamports") {
-                        putJsonObject("priorityLevelWithMaxLamports") {
-                            put("priorityLevel", "medium")
-                            put("maxLamports", 500_000)
-                        }
-                    }
-                }.toString()
+        return executeMultiJupiterSwapsViaMwa(
+            sender = sender,
+            cluster = cluster,
+            customRpcUrl = customRpcUrl,
+            authToken = authToken,
+            userPublicKeyBase58 = userPublicKeyBase58,
+            quoteResponseJsons = listOf(quoteResponseJson)
+        )
+    }
 
-                val req = Request.Builder()
-                    .url("https://lite-api.jup.ag/swap/v1/swap")
-                    .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    .build()
+    suspend fun executeMultiJupiterSwapsViaMwa(
+        sender: ActivityResultSender,
+        cluster: SolanaCluster,
+        customRpcUrl: String,
+        authToken: String?,
+        userPublicKeyBase58: String,
+        quoteResponseJsons: List<String>
+    ): WalletActionOutcome {
+        if (quoteResponseJsons.isEmpty()) {
+            return WalletActionOutcome.Failure("No Jupiter swap route available.")
+        }
 
-                httpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    val body = resp.body?.string() ?: return@use null
-                    json.parseToJsonElement(body).jsonObject["swapTransaction"]?.jsonPrimitive?.content
+        var buildError: String? = null
+        val serializedTxs = withContext(Dispatchers.IO) {
+            quoteResponseJsons.mapNotNull { quoteJson ->
+                val result = buildJupiterSwapTransaction(userPublicKeyBase58, quoteJson)
+                if (result.isFailure) {
+                    buildError = result.exceptionOrNull()?.message
+                    null
+                } else {
+                    result.getOrNull()
                 }
-            }.getOrNull()
-        } ?: return WalletActionOutcome.Failure("Jupiter Swap API failed to compile transaction. Check balances or liquidity.")
+            }
+        }
 
-        val serializedTxBytes = runCatching {
-            Base64.decode(swapTxBase64, Base64.DEFAULT)
-        }.getOrNull() ?: return WalletActionOutcome.Failure("Invalid base64 transaction from Jupiter API.")
+        if (serializedTxs.size != quoteResponseJsons.size || serializedTxs.isEmpty()) {
+            return WalletActionOutcome.Failure(
+                buildError ?: "Jupiter Swap API failed to compile transaction. Check SOL fee reserve or liquidity."
+            )
+        }
 
         walletAdapter.blockchain = if (cluster == SolanaCluster.MAINNET_BETA) Solana.Mainnet else Solana.Devnet
         walletAdapter.authToken = authToken
 
         val mwaResult = walletAdapter.transact(sender) {
-            val sendRes = signAndSendTransactions(arrayOf(serializedTxBytes))
+            val sendRes = signAndSendTransactions(serializedTxs.toTypedArray())
             val sigBytes = sendRes.signatures.firstOrNull()
                 ?: throw IllegalStateException("Wallet did not return a swap signature.")
             Base58.encodeToString(sigBytes)
@@ -539,10 +549,52 @@ class SolanaDevnetManager {
                 )
             }
             is TransactionResult.NoWalletFound -> {
-                WalletActionOutcome.NoWalletInstalled("No MWA wallet installed to sign swap transaction.")
+                WalletActionOutcome.NoWalletInstalled("No MWA / Seeker wallet installed to sign swap transaction.")
             }
             is TransactionResult.Failure -> {
                 WalletActionOutcome.Failure(mwaResult.e.message ?: "Swap transaction signing rejected.")
+            }
+        }
+    }
+
+    private fun buildJupiterSwapTransaction(
+        userPublicKeyBase58: String,
+        quoteResponseJson: String
+    ): Result<ByteArray> {
+        return runCatching {
+            val quoteObj = json.parseToJsonElement(quoteResponseJson).jsonObject
+            val payload = buildJsonObject {
+                put("userPublicKey", userPublicKeyBase58)
+                put("quoteResponse", quoteObj)
+                put("wrapAndUnwrapSol", true)
+                put("dynamicComputeUnitLimit", true)
+                putJsonObject("prioritizationFeeLamports") {
+                    putJsonObject("priorityLevelWithMaxLamports") {
+                        put("priorityLevel", "medium")
+                        put("maxLamports", 500_000)
+                    }
+                }
+            }.toString()
+
+            val req = Request.Builder()
+                .url("https://lite-api.jup.ag/swap/v1/swap")
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+
+            httpClient.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    val errMsg = runCatching {
+                        val errObj = json.parseToJsonElement(body).jsonObject
+                        errObj["error"]?.jsonPrimitive?.content
+                            ?: errObj["message"]?.jsonPrimitive?.content
+                    }.getOrNull()
+                    throw IllegalStateException(errMsg ?: "Jupiter Swap HTTP ${resp.code}")
+                }
+                val swapTxBase64 = json.parseToJsonElement(body).jsonObject["swapTransaction"]
+                    ?.jsonPrimitive?.content
+                    ?: throw IllegalStateException("Missing swapTransaction from Jupiter.")
+                Base64.decode(swapTxBase64, Base64.DEFAULT)
             }
         }
     }
@@ -675,12 +727,11 @@ class SolanaDevnetManager {
         milestoneId: String,
         milestoneTitle: String
     ): WalletActionOutcome {
-        val activeCluster = SolanaCluster.DEVNET
-        val rpcUrl = rpcUrlFor(activeCluster, customRpcUrl)
+        val rpcUrl = rpcUrlFor(cluster, customRpcUrl)
         val blockhash = fetchLatestBlockhash(rpcUrl)
-            ?: return WalletActionOutcome.Failure("Unable to reach Solana Devnet RPC for recent blockhash.")
+            ?: return WalletActionOutcome.Failure("Unable to reach Solana ${cluster.label} RPC for recent blockhash.")
 
-        walletAdapter.blockchain = Solana.Devnet
+        walletAdapter.blockchain = if (cluster == SolanaCluster.MAINNET_BETA) Solana.Mainnet else Solana.Devnet
         walletAdapter.authToken = authToken
 
         val result = walletAdapter.transact(sender) { authResult ->
@@ -711,7 +762,7 @@ class SolanaDevnetManager {
                 confirmSignaturePolling(signature, rpcUrl)
                 WalletActionOutcome.TxConfirmed(
                     signature = signature,
-                    explorerUrl = explorerTxUrl(signature, activeCluster)
+                    explorerUrl = explorerTxUrl(signature, cluster)
                 )
             }
             is TransactionResult.NoWalletFound -> {
@@ -725,6 +776,19 @@ class SolanaDevnetManager {
                 )
             }
         }
+    }
+
+    suspend fun fetchSolBalanceForCluster(
+        publicKeyBase58: String,
+        cluster: SolanaCluster,
+        customRpcUrl: String = ""
+    ): Double? = withContext(Dispatchers.IO) {
+        val rpcUrl = if (customRpcUrl.isNotBlank() && cluster == SolanaCluster.MAINNET_BETA) {
+            rpcUrlFor(cluster, customRpcUrl)
+        } else {
+            cluster.defaultRpcUrl
+        }
+        fetchSolBalanceInternal(publicKeyBase58, rpcUrl)
     }
 
     suspend fun fetchDevnetSolBalance(publicKeyBase58: String, rpcUrl: String = DEVNET_RPC_URL): Double =

@@ -22,7 +22,7 @@ sealed class TradeExecutionResult {
 
 object TradingEngine {
 
-    val TRADE_SIZE_STEPS_USDC = listOf(50.0, 100.0, 250.0, 500.0, 1_000.0, 2_500.0, 5_000.0)
+    val TRADE_SIZE_STEPS_USDC = listOf(5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1_000.0, 2_500.0, 5_000.0)
 
     fun calculatePortfolioEquityUsdc(
         snapshot: PaperAccountSnapshot,

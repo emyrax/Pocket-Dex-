@@ -70,6 +70,8 @@ fun PortfolioScreen(
     onRefreshWallet: () -> Unit,
     onConnectWallet: () -> Unit,
     onOpenWallet: () -> Unit,
+    onOpenConvertSolToUsdc: () -> Unit = {},
+    onSwitchCluster: (SolanaCluster) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -166,6 +168,58 @@ fun PortfolioScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = TextMuted
                         )
+                        if (wallet.canSignTransactions && wallet.devnetSolBalance >= 0.005) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Convert SOL → USDC",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Black,
+                                color = DarkCanvas,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(SolanaTeal)
+                                    .clickable(onClick = onOpenConvertSolToUsdc)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .testTag("portfolio_convert_sol_button")
+                            )
+                        }
+                    }
+                }
+            }
+
+            uiState.crossClusterSolHint?.let { hint ->
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(SolanaCyan.copy(alpha = 0.14f))
+                            .border(1.dp, SolanaCyan, RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${String.format(java.util.Locale.US, "%.4f", hint.solBalance)} SOL found on ${hint.cluster.label}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = SolanaCyan,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Switch network to trade or convert your ${hint.cluster.label} SOL.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = { onSwitchCluster(hint.cluster) },
+                            colors = ButtonDefaults.buttonColors(containerColor = SolanaCyan),
+                            modifier = Modifier.height(42.dp)
+                        ) {
+                            Text("Switch", color = DarkCanvas, fontWeight = FontWeight.Black)
+                        }
                     }
                 }
             }
@@ -322,6 +376,7 @@ fun PortfolioScreen(
                     items(wallet.holdings, key = { it.tokenAccountAddress }) { holding ->
                         OnChainHoldingCard(
                             holding = holding,
+                            clusterLabel = cluster.label,
                             canSign = wallet.canSignTransactions,
                             onSwapToUsdc = { onSwapHoldingToUsdc(holding.mintAddress) },
                             onOpenMintExplorer = {
@@ -379,6 +434,7 @@ fun PortfolioScreen(
 @Composable
 private fun OnChainHoldingCard(
     holding: OnChainTokenHolding,
+    clusterLabel: String,
     canSign: Boolean,
     onSwapToUsdc: () -> Unit,
     onOpenMintExplorer: () -> Unit
@@ -472,7 +528,7 @@ private fun OnChainHoldingCard(
                     .testTag("swap_to_usdc_${holding.symbol}")
             ) {
                 Text(
-                    text = "Sell Holding on Devnet (MWA)",
+                    text = "Sell Holding on $clusterLabel (MWA)",
                     color = DarkCanvas,
                     style = MaterialTheme.typography.labelLarge
                 )

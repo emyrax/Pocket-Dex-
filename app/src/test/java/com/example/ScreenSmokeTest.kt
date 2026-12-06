@@ -13,8 +13,10 @@ import com.example.domain.model.TokenPairUsdc
 import com.example.domain.model.TradeSide
 import com.example.ui.InsufficientBalanceDialogState
 import com.example.ui.PocketDexUiState
+import com.example.ui.SolToUsdcSwapState
 import com.example.ui.alerts.LockscreenAlertScreen
 import com.example.ui.audio.AudioScreen
+import com.example.ui.components.ConvertSolToUsdcSheet
 import com.example.ui.components.GamifiedInsufficientBalanceDialog
 import com.example.ui.markets.MarketsScreen
 import com.example.ui.portfolio.PortfolioScreen
@@ -245,13 +247,29 @@ class ScreenSmokeTest {
                         assetLabel = "USDC",
                         requiredAmountUsdc = 100.0,
                         availableAmountUsdc = 0.0,
+                        availableSolBalance = 1.5,
+                        solPriceUsdc = 180.0,
+                        activeCluster = SolanaCluster.MAINNET_BETA,
                         isWalletConnected = true
                     ),
                     onDismiss = {},
                     onConnectWallet = {},
                     onApplyMaxOrderUsdc = {},
                     onApplyMaxSellPct = {},
+                    onConvertSolToUsdc = {},
+                    onSwitchCluster = {},
                     onOpenWalletAndFaucet = {}
+                )
+                ConvertSolToUsdcSheet(
+                    swapState = SolToUsdcSwapState(isOpen = true, solAmount = 0.5),
+                    walletState = sampleUiState.walletState,
+                    solPriceUsdc = 180.0,
+                    crossClusterSolHint = null,
+                    onDismiss = {},
+                    onSolAmountChange = {},
+                    onExecuteSwap = {},
+                    onSwitchCluster = {},
+                    onConnectWallet = {}
                 )
             }
         }

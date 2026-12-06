@@ -49,6 +49,7 @@ import com.example.navigation.ClassicBottomNavBar
 import com.example.ui.PocketDexViewModel
 import com.example.ui.alerts.LockscreenAlertScreen
 import com.example.ui.audio.AudioScreen
+import com.example.ui.components.ConvertSolToUsdcSheet
 import com.example.ui.components.GamifiedInsufficientBalanceDialog
 import com.example.ui.markets.MarketsScreen
 import com.example.ui.portfolio.PortfolioScreen
@@ -206,7 +207,8 @@ fun PocketDexAppRoot(
                         onSwitchCluster = viewModel::switchCluster,
                         onRetryMarketFeed = { viewModel.refreshMarkets(silent = false) },
                         onOpenWalletSettings = { navController.navigate(AppRoute.Wallet) },
-                        onOpenLockscreenAlerts = { navController.navigate(AppRoute.LockscreenAlert) }
+                        onOpenLockscreenAlerts = { navController.navigate(AppRoute.LockscreenAlert) },
+                        onOpenConvertSolToUsdc = { viewModel.openConvertSolToUsdcSheet() }
                     )
                 }
 
@@ -236,7 +238,9 @@ fun PocketDexAppRoot(
                         },
                         onRefreshWallet = viewModel::syncConnectedWalletPortfolio,
                         onConnectWallet = { viewModel.connectWallet(activityResultSender) },
-                        onOpenWallet = { navController.navigate(AppRoute.Wallet) }
+                        onOpenWallet = { navController.navigate(AppRoute.Wallet) },
+                        onOpenConvertSolToUsdc = { viewModel.openConvertSolToUsdcSheet() },
+                        onSwitchCluster = viewModel::switchCluster
                     )
                 }
 
@@ -271,7 +275,8 @@ fun PocketDexAppRoot(
                         onSwitchCluster = viewModel::switchCluster,
                         onRefreshBalance = viewModel::syncConnectedWalletPortfolio,
                         onRequestDevnetAirdrop = viewModel::requestDevnetSolAirdrop,
-                        onSaveEndpoints = viewModel::saveRpcAndProxyConfig
+                        onSaveEndpoints = viewModel::saveRpcAndProxyConfig,
+                        onOpenConvertSolToUsdc = { viewModel.openConvertSolToUsdcSheet() }
                     )
                 }
 
@@ -345,7 +350,23 @@ fun PocketDexAppRoot(
                     onConnectWallet = { viewModel.connectWallet(activityResultSender) },
                     onApplyMaxOrderUsdc = viewModel::setCustomOrderUsdc,
                     onApplyMaxSellPct = { viewModel.setSellPercentOverride(100.0) },
+                    onConvertSolToUsdc = { needed -> viewModel.openConvertSolToUsdcSheet(needed) },
+                    onSwitchCluster = viewModel::switchCluster,
                     onOpenWalletAndFaucet = { navController.navigate(AppRoute.Wallet) }
+                )
+            }
+
+            if (uiState.solToUsdcSwapState.isOpen) {
+                ConvertSolToUsdcSheet(
+                    swapState = uiState.solToUsdcSwapState,
+                    walletState = uiState.walletState,
+                    solPriceUsdc = uiState.solPriceUsdc,
+                    crossClusterSolHint = uiState.crossClusterSolHint,
+                    onDismiss = viewModel::dismissConvertSolToUsdcSheet,
+                    onSolAmountChange = viewModel::updateConvertSolAmount,
+                    onExecuteSwap = { viewModel.executeConvertSolToUsdc(activityResultSender) },
+                    onSwitchCluster = viewModel::switchCluster,
+                    onConnectWallet = { viewModel.connectWallet(activityResultSender) }
                 )
             }
         }

@@ -107,9 +107,11 @@ fun UsdcChartViewport(
     markers: List<EnteredTradeMarker> = emptyList(),
     riskConfig: RiskConfig = RiskConfig(),
     sellPercentOverride: Double? = null,
+    solBalance: Double = 0.0,
     onOpenPairSelector: () -> Unit,
     onOpenRiskSheet: () -> Unit = {},
     onOpenSizeSheet: () -> Unit = {},
+    onOpenConvertSolToUsdc: () -> Unit = {},
     onRetryFeed: () -> Unit,
     onClearMarkers: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -429,23 +431,33 @@ fun UsdcChartViewport(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 1. Account USDC Balance (shows 0.00 clearly in bright Gold)
+            // 1. Account USDC Balance (tappable to convert SOL -> USDC when SOL is held)
+            val showSwapHint = isWalletConnected && availableUsdc < 1.0 && solBalance >= 0.005
             Box(
                 modifier = Modifier
                     .weight(1.22f)
                     .testTag("chart_hud_usdc")
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFF1A1608))
-                    .border(1.dp, SolanaGold.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
+                    .background(if (showSwapHint) Color(0xFF102A22) else Color(0xFF1A1608))
+                    .border(
+                        1.dp,
+                        if (showSwapHint) SolanaTeal else SolanaGold.copy(alpha = 0.85f),
+                        RoundedCornerShape(6.dp)
+                    )
+                    .clickable(onClick = onOpenConvertSolToUsdc)
                     .padding(horizontal = 4.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "USDC ${Formatters.formatUsdc(availableUsdc)}",
+                    text = if (showSwapHint) {
+                        "USDC $0•SWAP"
+                    } else {
+                        "USDC ${Formatters.formatUsdc(availableUsdc)}"
+                    },
                     style = RetroTypography.lcdMeta,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Black,
-                    color = SolanaGold,
+                    color = if (showSwapHint) SolanaTeal else SolanaGold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

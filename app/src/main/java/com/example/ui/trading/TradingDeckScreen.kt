@@ -128,6 +128,7 @@ fun TradingDeckScreen(
     onRetryMarketFeed: () -> Unit,
     onOpenWalletSettings: () -> Unit,
     onOpenLockscreenAlerts: () -> Unit = {},
+    onOpenConvertSolToUsdc: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showPairSheet by remember { mutableStateOf(false) }
@@ -183,9 +184,11 @@ fun TradingDeckScreen(
                             markers = uiState.activeTokenMarkers,
                             riskConfig = uiState.snapshot.riskConfig,
                             sellPercentOverride = uiState.sellPercentOverride,
+                            solBalance = uiState.walletState.devnetSolBalance,
                             onOpenPairSelector = { showPairSheet = true },
                             onOpenRiskSheet = { showRiskSheet = true },
                             onOpenSizeSheet = { showSizeSheet = true },
+                            onOpenConvertSolToUsdc = onOpenConvertSolToUsdc,
                             onRetryFeed = onRetryMarketFeed,
                             onClearMarkers = onClearMarkers
                         )
@@ -216,7 +219,13 @@ fun TradingDeckScreen(
                             onToggleAudio = onToggleAudio,
                             onOpenRiskSheet = { showRiskSheet = true },
                             onOpenLockscreenAlerts = onOpenLockscreenAlerts,
-                            onWalletButtonClick = { showWalletDeckSheet = true },
+                            onWalletButtonClick = {
+                                if (uiState.walletState.canSignTransactions) {
+                                    showWalletDeckSheet = true
+                                } else {
+                                    onConnectWallet()
+                                }
+                            },
                             onToggleBottomNav = onToggleBottomNav
                         )
                     }
@@ -410,33 +419,69 @@ fun TradingDeckScreen(
                     }
                 }
 
-                // Locked Network Indicator (Solana Devnet)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(SolanaCyan.copy(alpha = 0.14f))
-                        .border(1.dp, SolanaCyan, RoundedCornerShape(10.dp))
-                        .clickable { onSwitchCluster(SolanaCluster.DEVNET) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                // Solana Network Cluster Switcher (Mainnet-Beta / Devnet)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    SolanaCluster.entries.forEach { targetCluster ->
+                        val selected = uiState.walletState.cluster == targetCluster
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (selected) SolanaCyan.copy(alpha = 0.16f) else DarkSurfaceElevated
+                                )
+                                .border(
+                                    1.dp,
+                                    if (selected) SolanaCyan else DarkCardBorder,
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable { onSwitchCluster(targetCluster) }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (targetCluster == SolanaCluster.MAINNET_BETA) {
+                                    "Mainnet (Live)"
+                                } else {
+                                    "Devnet (Test)"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) SolanaCyan else TextSecondary,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                uiState.crossClusterSolHint?.let { hint ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(SolanaCyan.copy(alpha = 0.12f))
+                            .border(1.dp, SolanaCyan.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                            .padding(10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Solana Devnet (Active)",
-                            style = MaterialTheme.typography.labelLarge,
+                            text = "${String.format(Locale.US, "%.4f", hint.solBalance)} SOL found on ${hint.cluster.label}",
+                            style = MaterialTheme.typography.labelMedium,
                             color = SolanaCyan,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = "DEVNET LOCKED",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = SolanaTeal,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Button(
+                            onClick = { onSwitchCluster(hint.cluster) },
+                            colors = ButtonDefaults.buttonColors(containerColor = SolanaCyan),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Text("Switch", color = DarkCanvas, fontWeight = FontWeight.Black)
+                        }
                     }
                 }
 
@@ -450,7 +495,7 @@ fun TradingDeckScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text("SOL", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            Text("${uiState.walletState.cluster.label} SOL", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                             Text(
                                 text = String.format(Locale.US, "%.4f SOL", uiState.walletState.devnetSolBalance),
                                 style = MaterialTheme.typography.titleMedium,
@@ -465,6 +510,27 @@ fun TradingDeckScreen(
                                 color = SolanaGold
                             )
                         }
+                    }
+                }
+
+                if (uiState.walletState.canSignTransactions && uiState.walletState.devnetSolBalance >= 0.005) {
+                    Button(
+                        onClick = {
+                            showWalletDeckSheet = false
+                            onOpenConvertSolToUsdc()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = PositiveGreen),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("deck_sheet_convert_sol_button")
+                    ) {
+                        Text(
+                            text = "Convert SOL → USDC (Jupiter MWA)",
+                            color = DarkCanvas,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Black
+                        )
                     }
                 }
 

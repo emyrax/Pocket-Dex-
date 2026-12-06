@@ -61,6 +61,8 @@ fun GamifiedInsufficientBalanceDialog(
     onConnectWallet: () -> Unit,
     onApplyMaxOrderUsdc: (Double) -> Unit,
     onApplyMaxSellPct: () -> Unit,
+    onConvertSolToUsdc: (Double) -> Unit,
+    onSwitchCluster: (com.example.domain.model.SolanaCluster) -> Unit,
     onOpenWalletAndFaucet: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -108,7 +110,7 @@ fun GamifiedInsufficientBalanceDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "QUEST GUARD // TRADE BLOCKED",
+                            text = "QUEST GUARD // ${state.activeCluster.label.uppercase()}",
                             style = RetroTypography.lcdMeta,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black,
@@ -151,8 +153,13 @@ fun GamifiedInsufficientBalanceDialog(
                         Icon3DGameLootBag(size = 44.dp)
                     }
 
+                    val hasConvertibleSol = state.isWalletConnected &&
+                        state.side == TradeSide.BUY &&
+                        state.availableSolBalance >= 0.005
+
                     val titleText = when {
-                        !state.isWalletConnected -> "WALLET OFFLINE • 0.00 BALANCE"
+                        !state.isWalletConnected -> "CONNECT SEEKER WALLET FIRST"
+                        hasConvertibleSol -> "USDC $0 • CONVERT SOL TO TRADE"
                         state.side == TradeSide.BUY -> "NOT ENOUGH USDC TO BUY"
                         else -> "NOT ENOUGH ${state.tokenSymbol} TO SELL"
                     }
@@ -164,12 +171,18 @@ fun GamifiedInsufficientBalanceDialog(
                         textAlign = TextAlign.Center
                     )
 
+                    val bodyText = when {
+                        !state.isWalletConnected ->
+                            "Connect your Seeker Seed Vault / MWA wallet to load your live SOL and USDC balances before trading ${state.tokenSymbol}."
+                        hasConvertibleSol ->
+                            "You have ${String.format(java.util.Locale.US, "%.4f", state.availableSolBalance)} SOL in your wallet. Convert SOL to USDC via Jupiter to place this ${state.tokenSymbol} trade."
+                        state.crossClusterSolHint != null ->
+                            "Your ${state.activeCluster.label} balance is $0.00, but ${String.format(java.util.Locale.US, "%.4f", state.crossClusterSolHint.solBalance)} SOL was found on ${state.crossClusterSolHint.cluster.label}."
+                        else ->
+                            "You cannot trade more than what is in your account. Adjust your lot size or fund your wallet."
+                    }
                     Text(
-                        text = if (!state.isWalletConnected) {
-                            "Your account currently shows $0.00. Connect a funded Devnet wallet before placing a ${state.tokenSymbol} ${state.side.name} trade."
-                        } else {
-                            "You cannot trade more than what is in your account. Adjust your lot size or fund your Devnet wallet."
-                        },
+                        text = bodyText,
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                         textAlign = TextAlign.Center
@@ -199,8 +212,18 @@ fun GamifiedInsufficientBalanceDialog(
                             },
                             valueColor = if (state.availableAmountUsdc > 0.0) SolanaGold else NegativeRed
                         )
+                        if (state.isWalletConnected) {
+                            val solUsdText = if (state.solPriceUsdc > 0.0) {
+                                " (${Formatters.formatUsdc(state.availableSolBalance * state.solPriceUsdc)})"
+                            } else ""
+                            StatRow(
+                                label = "WALLET SOL (${state.activeCluster.label.uppercase()})",
+                                value = "${String.format(java.util.Locale.US, "%.4f", state.availableSolBalance)} SOL$solUsdText",
+                                valueColor = if (state.availableSolBalance >= 0.005) SolanaTeal else TextSecondary
+                            )
+                        }
                         StatRow(
-                            label = "SHORTFALL",
+                            label = "USDC SHORTFALL",
                             value = Formatters.formatUsdc(state.shortfallUsdc),
                             valueColor = Color(0xFFFF6B6B)
                         )
@@ -221,7 +244,49 @@ fun GamifiedInsufficientBalanceDialog(
                                     .testTag("dialog_connect_wallet_button")
                             ) {
                                 Text(
-                                    text = "CONNECT DEVNET WALLET",
+                                    text = "CONNECT SEEKER / MWA WALLET",
+                                    color = DarkCanvas,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                        }
+
+                        hasConvertibleSol -> {
+                            Button(
+                                onClick = {
+                                    val neededUsdc = state.shortfallUsdc.coerceAtLeast(state.requiredAmountUsdc)
+                                    onDismiss()
+                                    onConvertSolToUsdc(neededUsdc)
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = SolanaTeal),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("dialog_convert_sol_to_usdc_button")
+                            ) {
+                                Text(
+                                    text = "CONVERT SOL → USDC (JUPITER)",
+                                    color = DarkCanvas,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                        }
+
+                        state.crossClusterSolHint != null -> {
+                            val hint = state.crossClusterSolHint
+                            Button(
+                                onClick = {
+                                    onDismiss()
+                                    onSwitchCluster(hint.cluster)
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = SolanaCyan),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("dialog_switch_cluster_button")
+                            ) {
+                                Text(
+                                    text = "SWITCH TO ${hint.cluster.label.uppercase()} (${String.format(java.util.Locale.US, "%.3f", hint.solBalance)} SOL)",
                                     color = DarkCanvas,
                                     fontWeight = FontWeight.Black
                                 )
@@ -282,11 +347,32 @@ fun GamifiedInsufficientBalanceDialog(
                                     .testTag("dialog_open_wallet_button")
                             ) {
                                 Text(
-                                    text = "FUND WALLET / DEVNET FAUCET",
+                                    text = "OPEN WALLET / FUND ACCOUNT",
                                     color = DarkCanvas,
                                     fontWeight = FontWeight.Black
                                 )
                             }
+                        }
+                    }
+
+                    // Secondary button if both SOL conversion and max lot are applicable
+                    if (hasConvertibleSol && !state.isBasket && state.availableAmountUsdc >= 1.0) {
+                        OutlinedButton(
+                            onClick = {
+                                val capped = state.availableAmountUsdc
+                                onDismiss()
+                                onApplyMaxOrderUsdc(capped)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .testTag("dialog_set_max_lot_secondary_button")
+                        ) {
+                            Text(
+                                text = "OR USE MAX USDC (${Formatters.formatUsdc(state.availableAmountUsdc)})",
+                                color = PositiveGreen,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
 

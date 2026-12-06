@@ -52,6 +52,20 @@ import java.util.UUID
 import kotlin.math.pow
 import kotlin.math.roundToLong
 
+data class CrossClusterSolHint(
+    val cluster: SolanaCluster,
+    val solBalance: Double
+)
+
+data class SolToUsdcSwapState(
+    val isOpen: Boolean = false,
+    val solAmount: Double = 0.0,
+    val quote: SwapQuotePreview? = null,
+    val isQuoting: Boolean = false,
+    val isExecuting: Boolean = false,
+    val errorMessage: String? = null
+)
+
 data class InsufficientBalanceDialogState(
     val side: TradeSide,
     val tokenSymbol: String,
@@ -59,6 +73,10 @@ data class InsufficientBalanceDialogState(
     val requiredAmountUsdc: Double,
     val availableAmountUsdc: Double,
     val availableTokenAmount: Double = 0.0,
+    val availableSolBalance: Double = 0.0,
+    val solPriceUsdc: Double = 0.0,
+    val activeCluster: SolanaCluster = SolanaCluster.MAINNET_BETA,
+    val crossClusterSolHint: CrossClusterSolHint? = null,
     val isWalletConnected: Boolean = false,
     val isBasket: Boolean = false
 ) {
@@ -75,7 +93,7 @@ data class PocketDexUiState(
     val categoryBaskets: List<CategoryBasketPreset> = emptyList(),
     val selectedTokenId: String = "",
     val selectedTimeframe: ChartTimeframe = ChartTimeframe.T15S,
-    val selectedOrderSizeIndex: Int = 1, // $100 USDC default
+    val selectedOrderSizeIndex: Int = 1, // $10 USDC default
     val customOrderUsdc: Double? = null,
     val sellPercentOverride: Double? = null,
     val activeCandles: List<CandlePoint> = emptyList(),
@@ -89,7 +107,9 @@ data class PocketDexUiState(
     val marketSearchQuery: String = "",
     val leaderboardPeriod: LeaderboardPeriod = LeaderboardPeriod.VOLUME,
     val feedbackBanner: String? = null,
-    val insufficientBalanceDialog: InsufficientBalanceDialogState? = null
+    val insufficientBalanceDialog: InsufficientBalanceDialogState? = null,
+    val solToUsdcSwapState: SolToUsdcSwapState = SolToUsdcSwapState(),
+    val crossClusterSolHint: CrossClusterSolHint? = null
 ) {
     val activeToken: TokenPairUsdc?
         get() = tokens.firstOrNull { it.id == selectedTokenId } ?: tokens.firstOrNull()
@@ -228,6 +248,9 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
     private val leaderboardPeriodFlow = MutableStateFlow(LeaderboardPeriod.VOLUME)
     private val feedbackBannerFlow = MutableStateFlow<String?>(null)
     private val insufficientBalanceDialogFlow = MutableStateFlow<InsufficientBalanceDialogState?>(null)
+    private val solToUsdcSwapStateFlow = MutableStateFlow(SolToUsdcSwapState())
+    private val crossClusterSolHintFlow = MutableStateFlow<CrossClusterSolHint?>(null)
+    private var solToUsdcQuoteJob: kotlinx.coroutines.Job? = null
     private val triggeredVolatilitySymbols = mutableSetOf<String>()
 
     private val marketFlow = combine(
@@ -268,9 +291,11 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val bannerAndDialogFlow = combine(
         feedbackBannerFlow,
-        insufficientBalanceDialogFlow
-    ) { banner, dialog ->
-        banner to dialog
+        insufficientBalanceDialogFlow,
+        solToUsdcSwapStateFlow,
+        crossClusterSolHintFlow
+    ) { banner, dialog, swapState, crossHint ->
+        BannerDialogBundle(banner, dialog, swapState, crossHint)
     }
 
     private val liveOnChainDataFlow = combine(
@@ -280,7 +305,16 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         leaderboardPeriodFlow,
         bannerAndDialogFlow
     ) { quote, trades, err, period, bannerDialog ->
-        LiveDataBundle(quote, trades, err, period, bannerDialog.first, bannerDialog.second)
+        LiveDataBundle(
+            quote = quote,
+            poolTrades = trades,
+            marketError = err,
+            leaderboardPeriod = period,
+            feedbackBanner = bannerDialog.feedbackBanner,
+            insufficientBalanceDialog = bannerDialog.insufficientBalanceDialog,
+            solToUsdcSwapState = bannerDialog.solToUsdcSwapState,
+            crossClusterSolHint = bannerDialog.crossClusterSolHint
+        )
     }
 
     private val fullMarketBundleFlow = combine(marketFlow, alertBasketFlow) { market, alertBasket ->
@@ -298,8 +332,8 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         val alertBasket = marketPair.second
         soundCueManager.updateConfig(snapshot.audioConfig)
         PocketDexUiState(
-            snapshot = snapshot.copy(preferredCluster = SolanaCluster.DEVNET),
-            walletState = wallet.copy(cluster = SolanaCluster.DEVNET),
+            snapshot = snapshot,
+            walletState = wallet,
             tokens = market.tokens,
             categories = market.categories,
             gainersLosers = alertBasket.first,
@@ -320,7 +354,9 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
             marketSearchQuery = filter.query,
             leaderboardPeriod = live.leaderboardPeriod,
             feedbackBanner = live.feedbackBanner,
-            insufficientBalanceDialog = live.insufficientBalanceDialog
+            insufficientBalanceDialog = live.insufficientBalanceDialog,
+            solToUsdcSwapState = live.solToUsdcSwapState,
+            crossClusterSolHint = live.crossClusterSolHint
         )
     }.stateIn(
         scope = viewModelScope,
@@ -331,14 +367,21 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
     init {
         LockscreenAlertNotifier.ensureChannel(application)
         viewModelScope.launch {
-            val wallet = prefsStore.walletStateFlow.first().copy(cluster = SolanaCluster.DEVNET)
+            val snapshot = prefsStore.accountSnapshotFlow.first()
+            val savedWallet = prefsStore.walletStateFlow.first()
+            val activeCluster = if (savedWallet.isConnected) savedWallet.cluster else snapshot.preferredCluster
             val availability = solanaManager.inspectDeviceWalletAvailability(
                 getApplication(),
-                SolanaCluster.DEVNET
+                activeCluster
             )
-            prefsStore.saveWalletState(wallet.copy(walletAvailabilityLabel = availability))
+            prefsStore.saveWalletState(
+                savedWallet.copy(
+                    cluster = activeCluster,
+                    walletAvailabilityLabel = availability
+                )
+            )
             refreshMarkets()
-            if (wallet.isConnected && !wallet.publicKeyBase58.isNullOrBlank()) {
+            if (savedWallet.isConnected && !savedWallet.publicKeyBase58.isNullOrBlank()) {
                 syncConnectedWalletPortfolio()
             }
         }
@@ -611,6 +654,195 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         insufficientBalanceDialogFlow.value = null
     }
 
+    fun openConvertSolToUsdcSheet(suggestedUsdcTarget: Double? = null) {
+        val state = uiState.value
+        val totalSol = state.walletState.devnetSolBalance
+        val reserve = if (totalSol > 0.015) 0.005 else if (totalSol > 0.003) 0.002 else 0.0
+        val maxSwappableSol = (totalSol - reserve).coerceAtLeast(0.0)
+        val solPx = state.solPriceUsdc
+        val defaultSol = when {
+            maxSwappableSol <= 0.0 -> 0.0
+            suggestedUsdcTarget != null && solPx > 0.0 ->
+                ((suggestedUsdcTarget * 1.02) / solPx).coerceIn(0.001, maxSwappableSol)
+            else -> (maxSwappableSol * 0.5).coerceAtLeast(minOf(0.01, maxSwappableSol))
+        }
+        val roundedSol = (defaultSol * 10_000.0).roundToLong() / 10_000.0
+        solToUsdcSwapStateFlow.value = SolToUsdcSwapState(
+            isOpen = true,
+            solAmount = roundedSol,
+            quote = null,
+            isQuoting = roundedSol > 0.0005,
+            isExecuting = false,
+            errorMessage = null
+        )
+        if (roundedSol > 0.0005) {
+            fetchSolToUsdcQuote(roundedSol)
+        }
+    }
+
+    fun dismissConvertSolToUsdcSheet() {
+        solToUsdcQuoteJob?.cancel()
+        solToUsdcSwapStateFlow.value = SolToUsdcSwapState()
+    }
+
+    fun updateConvertSolAmount(solAmount: Double) {
+        val sanitized = solAmount.coerceAtLeast(0.0)
+        solToUsdcSwapStateFlow.value = solToUsdcSwapStateFlow.value.copy(
+            solAmount = sanitized,
+            isQuoting = sanitized > 0.0005,
+            errorMessage = null
+        )
+        if (sanitized > 0.0005) {
+            fetchSolToUsdcQuote(sanitized)
+        } else {
+            solToUsdcSwapStateFlow.value = solToUsdcSwapStateFlow.value.copy(quote = null, isQuoting = false)
+        }
+    }
+
+    private fun fetchSolToUsdcQuote(solAmount: Double) {
+        solToUsdcQuoteJob?.cancel()
+        solToUsdcQuoteJob = viewModelScope.launch {
+            delay(250L)
+            val lamports = (solAmount * 1_000_000_000.0).roundToLong().coerceAtLeast(1L).toString()
+            val quote = solanaManager.fetchJupiterSwapQuote(
+                inputMint = SolanaDevnetManager.WRAPPED_SOL_MINT,
+                outputMint = SolanaCluster.MAINNET_BETA.usdcMint,
+                amountAtomic = lamports,
+                outputDecimals = 6,
+                slippageBps = 100
+            )
+            if (solToUsdcSwapStateFlow.value.isOpen) {
+                solToUsdcSwapStateFlow.value = solToUsdcSwapStateFlow.value.copy(
+                    quote = quote,
+                    isQuoting = false,
+                    errorMessage = if (quote == null) "Unable to reach Jupiter quote API. Check connection." else null
+                )
+            }
+        }
+    }
+
+    fun executeConvertSolToUsdc(sender: ActivityResultSender?) {
+        val state = uiState.value
+        val wallet = state.walletState
+        val swapState = solToUsdcSwapStateFlow.value
+        val solAmount = swapState.solAmount
+        if (!wallet.canSignTransactions || wallet.publicKeyBase58.isNullOrBlank()) {
+            soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+            postBanner("Connect your Seeker / MWA wallet first.")
+            return
+        }
+        if (wallet.cluster != SolanaCluster.MAINNET_BETA) {
+            soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+            solToUsdcSwapStateFlow.value = swapState.copy(
+                errorMessage = "Switch to Solana Mainnet above to execute a live Jupiter SOL → USDC swap."
+            )
+            return
+        }
+        if (solAmount <= 0.0005 || solAmount > (wallet.devnetSolBalance - 0.001).coerceAtLeast(0.0)) {
+            soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+            solToUsdcSwapStateFlow.value = swapState.copy(
+                errorMessage = "Enter a valid SOL amount leaving at least 0.002 SOL for network fees."
+            )
+            return
+        }
+        if (sender == null) {
+            postBanner("Activity sender unavailable for MWA signing.")
+            return
+        }
+
+        viewModelScope.launch {
+            solToUsdcSwapStateFlow.value = swapState.copy(isExecuting = true, errorMessage = null)
+            prefsStore.saveWalletState(wallet.copy(isBusy = true))
+
+            val lamports = (solAmount * 1_000_000_000.0).roundToLong().coerceAtLeast(1L).toString()
+            val freshQuote = solanaManager.fetchJupiterSwapQuote(
+                inputMint = SolanaDevnetManager.WRAPPED_SOL_MINT,
+                outputMint = SolanaCluster.MAINNET_BETA.usdcMint,
+                amountAtomic = lamports,
+                outputDecimals = 6,
+                slippageBps = 100
+            ) ?: swapState.quote
+
+            val rawQuote = freshQuote?.rawQuoteJson
+            if (rawQuote.isNullOrBlank()) {
+                prefsStore.saveWalletState(wallet.copy(isBusy = false))
+                solToUsdcSwapStateFlow.value = solToUsdcSwapStateFlow.value.copy(
+                    isExecuting = false,
+                    errorMessage = "Failed to fetch live Jupiter SOL → USDC quote. Try again."
+                )
+                soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                return@launch
+            }
+
+            when (val outcome = solanaManager.executeJupiterSwapViaMwa(
+                sender = sender,
+                cluster = SolanaCluster.MAINNET_BETA,
+                customRpcUrl = state.snapshot.customRpcUrl,
+                authToken = wallet.authToken,
+                userPublicKeyBase58 = wallet.publicKeyBase58,
+                quoteResponseJson = rawQuote
+            )) {
+                is WalletActionOutcome.TxConfirmed -> {
+                    val estUsdc = freshQuote.outUiAmount
+                    val spot = if (solAmount > 0.0 && estUsdc > 0.0) estUsdc / solAmount else state.solPriceUsdc
+                    val record = TradeRecord(
+                        id = UUID.randomUUID().toString(),
+                        side = TradeSide.SELL,
+                        tokenSymbol = "SOL→USDC",
+                        usdcAmount = estUsdc,
+                        tokenAmount = solAmount,
+                        spotPriceUsdc = spot,
+                        fillPriceUsdc = spot,
+                        slippagePct = freshQuote.priceImpactPct,
+                        timestampMillis = System.currentTimeMillis(),
+                        devnetTxSignature = outcome.signature
+                    )
+                    prefsStore.saveAccountSnapshot(
+                        state.snapshot.copy(
+                            tradeHistory = (listOf(record) + state.snapshot.tradeHistory).take(100)
+                        )
+                    )
+                    prefsStore.saveWalletState(
+                        wallet.copy(
+                            cluster = SolanaCluster.MAINNET_BETA,
+                            isBusy = false,
+                            lastTxSignature = outcome.signature,
+                            statusMessage = "Converted ${String.format(Locale.US, "%.4f", solAmount)} SOL → ~${com.example.ui.components.Formatters.formatUsdc(estUsdc)}"
+                        )
+                    )
+                    solToUsdcSwapStateFlow.value = SolToUsdcSwapState()
+                    soundCueManager.playCue(SoundCueType.WIN_FANFARE)
+                    postBanner("Converted SOL → ~${com.example.ui.components.Formatters.formatUsdc(estUsdc)}! Updating balance…")
+                    syncConnectedWalletPortfolio()
+                    delay(2_500L)
+                    syncConnectedWalletPortfolio()
+                }
+                is WalletActionOutcome.NoWalletInstalled -> {
+                    prefsStore.saveWalletState(wallet.copy(isBusy = false, statusMessage = outcome.message))
+                    solToUsdcSwapStateFlow.value = solToUsdcSwapStateFlow.value.copy(
+                        isExecuting = false,
+                        errorMessage = outcome.message
+                    )
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner(outcome.message)
+                }
+                is WalletActionOutcome.Failure -> {
+                    prefsStore.saveWalletState(wallet.copy(isBusy = false, statusMessage = outcome.message))
+                    solToUsdcSwapStateFlow.value = solToUsdcSwapStateFlow.value.copy(
+                        isExecuting = false,
+                        errorMessage = outcome.message
+                    )
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner(outcome.message)
+                }
+                else -> {
+                    prefsStore.saveWalletState(wallet.copy(isBusy = false))
+                    solToUsdcSwapStateFlow.value = solToUsdcSwapStateFlow.value.copy(isExecuting = false)
+                }
+            }
+        }
+    }
+
     fun executeBuy(sender: ActivityResultSender?) {
         val state = uiState.value
         val token = state.activeToken
@@ -628,6 +860,10 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                 assetLabel = "USDC",
                 requiredAmountUsdc = requestedUsdc,
                 availableAmountUsdc = 0.0,
+                availableSolBalance = 0.0,
+                solPriceUsdc = state.solPriceUsdc,
+                activeCluster = wallet.cluster,
+                crossClusterSolHint = state.crossClusterSolHint,
                 isWalletConnected = false
             )
             return
@@ -645,6 +881,10 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                 assetLabel = "USDC",
                 requiredAmountUsdc = requestedUsdc,
                 availableAmountUsdc = state.availableUsdc,
+                availableSolBalance = wallet.devnetSolBalance,
+                solPriceUsdc = state.solPriceUsdc,
+                activeCluster = wallet.cluster,
+                crossClusterSolHint = state.crossClusterSolHint,
                 isWalletConnected = true
             )
             return
@@ -656,34 +896,65 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             prefsStore.saveWalletState(wallet.copy(isBusy = true))
-            val cluster = SolanaCluster.DEVNET
+            val cluster = wallet.cluster
             val customRpc = state.snapshot.customRpcUrl
 
-            // Strict Solana Devnet on-chain Memo + ComputeBudget order transaction signed via MWA
-            val riskSummary = if (state.snapshot.riskConfig.enabled) {
-                "SL=${state.snapshot.riskConfig.stopLossPct.toInt()}%:TP=${state.snapshot.riskConfig.takeProfitPct.toInt()}%"
+            val outcome: WalletActionOutcome
+            val outTokensFromQuote: Double?
+            if (cluster == SolanaCluster.MAINNET_BETA) {
+                val atomicUsdc = (requestedUsdc * 1_000_000.0).roundToLong().coerceAtLeast(1L).toString()
+                val quote = solanaManager.fetchJupiterSwapQuote(
+                    inputMint = SolanaCluster.MAINNET_BETA.usdcMint,
+                    outputMint = token.mintAddress,
+                    amountAtomic = atomicUsdc,
+                    outputDecimals = token.decimals,
+                    slippageBps = 100
+                )
+                val rawQuote = quote?.rawQuoteJson
+                if (rawQuote.isNullOrBlank()) {
+                    prefsStore.saveWalletState(wallet.copy(isBusy = false))
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner("No Jupiter USDC → ${token.symbol} route available right now.")
+                    return@launch
+                }
+                outTokensFromQuote = quote.outUiAmount
+                outcome = solanaManager.executeJupiterSwapViaMwa(
+                    sender = sender,
+                    cluster = cluster,
+                    customRpcUrl = customRpc,
+                    authToken = wallet.authToken,
+                    userPublicKeyBase58 = wallet.publicKeyBase58,
+                    quoteResponseJson = rawQuote
+                )
             } else {
-                null
+                outTokensFromQuote = null
+                val riskSummary = if (state.snapshot.riskConfig.enabled) {
+                    "SL=${state.snapshot.riskConfig.stopLossPct.toInt()}%:TP=${state.snapshot.riskConfig.takeProfitPct.toInt()}%"
+                } else {
+                    null
+                }
+                outcome = solanaManager.signAndSendOnChainOrderMemo(
+                    sender = sender,
+                    cluster = cluster,
+                    customRpcUrl = customRpc,
+                    authToken = wallet.authToken,
+                    sideLabel = "BUY",
+                    tokenSymbol = token.symbol,
+                    tokenMint = token.mintAddress,
+                    usdcAmount = requestedUsdc,
+                    spotPrice = token.priceUsdc,
+                    riskSummary = riskSummary
+                )
             }
-            when (val outcome = solanaManager.signAndSendOnChainOrderMemo(
-                sender = sender,
-                cluster = cluster,
-                customRpcUrl = customRpc,
-                authToken = wallet.authToken,
-                sideLabel = "BUY",
-                tokenSymbol = token.symbol,
-                tokenMint = token.mintAddress,
-                usdcAmount = state.selectedOrderUsdc,
-                spotPrice = token.priceUsdc,
-                riskSummary = riskSummary
-            )) {
+
+            when (outcome) {
                 is WalletActionOutcome.TxConfirmed -> {
-                    val estTokens = if (token.priceUsdc > 0) state.selectedOrderUsdc / token.priceUsdc else 0.0
+                    val estTokens = outTokensFromQuote ?: if (token.priceUsdc > 0) requestedUsdc / token.priceUsdc else 0.0
                     val record = TradeRecord(
                         id = UUID.randomUUID().toString(),
                         side = TradeSide.BUY,
                         tokenSymbol = token.symbol,
-                        usdcAmount = state.selectedOrderUsdc,
+                        usdcAmount = requestedUsdc,
                         tokenAmount = estTokens,
                         spotPriceUsdc = token.priceUsdc,
                         fillPriceUsdc = token.priceUsdc,
@@ -696,7 +967,7 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                         tokenSymbol = token.symbol,
                         side = TradeSide.BUY,
                         entryPrice = token.priceUsdc,
-                        usdcAmount = state.selectedOrderUsdc,
+                        usdcAmount = requestedUsdc,
                         riskConfig = state.snapshot.riskConfig,
                         txSignature = outcome.signature
                     )
@@ -708,14 +979,14 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                     prefsStore.saveWalletState(
                         wallet.copy(
-                            cluster = SolanaCluster.DEVNET,
+                            cluster = cluster,
                             isBusy = false,
                             lastTxSignature = outcome.signature,
-                            statusMessage = "Devnet Order Confirmed: ${outcome.signature.take(8)}…"
+                            statusMessage = "${cluster.label} Buy Confirmed: ${outcome.signature.take(8)}…"
                         )
                     )
                     soundCueManager.playCue(SoundCueType.BUY_BLIP)
-                    postBanner("Devnet BUY signed: ${outcome.signature.take(8)}…")
+                    postBanner("${cluster.label} BUY signed: ${outcome.signature.take(8)}…")
                     syncConnectedWalletPortfolio()
                 }
                 is WalletActionOutcome.NoWalletInstalled -> {
@@ -756,6 +1027,7 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
 
         val targetSymbol = holding?.symbol ?: token?.symbol ?: "SPL"
         val targetMint = holding?.mintAddress ?: token?.mintAddress ?: ""
+        val targetDecimals = holding?.decimals ?: token?.decimals ?: 6
         val spotPrice = holding?.usdcPrice ?: token?.priceUsdc ?: 0.0
         val sellPct = if (closeEntireHolding) 100.0 else state.sellPercentOverride
         val isNativeSolTarget = targetSymbol.equals("SOL", ignoreCase = true) && (holding == null || holding.uiAmount <= 0.0)
@@ -779,6 +1051,10 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                 requiredAmountUsdc = effectiveSellUsdc,
                 availableAmountUsdc = 0.0,
                 availableTokenAmount = 0.0,
+                availableSolBalance = 0.0,
+                solPriceUsdc = state.solPriceUsdc,
+                activeCluster = wallet.cluster,
+                crossClusterSolHint = state.crossClusterSolHint,
                 isWalletConnected = false
             )
             return
@@ -797,6 +1073,10 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                 requiredAmountUsdc = effectiveSellUsdc,
                 availableAmountUsdc = heldValueUsdc,
                 availableTokenAmount = heldTokens,
+                availableSolBalance = wallet.devnetSolBalance,
+                solPriceUsdc = state.solPriceUsdc,
+                activeCluster = wallet.cluster,
+                crossClusterSolHint = state.crossClusterSolHint,
                 isWalletConnected = true
             )
             return
@@ -808,35 +1088,78 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             prefsStore.saveWalletState(wallet.copy(isBusy = true))
-            val cluster = SolanaCluster.DEVNET
+            val cluster = wallet.cluster
             val customRpc = state.snapshot.customRpcUrl
 
-            val riskSummary = if (state.snapshot.riskConfig.enabled) {
-                val pctSuffix = sellPct?.let { ":SELL=${it.toInt()}%" } ?: ""
-                "SL=${state.snapshot.riskConfig.stopLossPct.toInt()}%:TP=${state.snapshot.riskConfig.takeProfitPct.toInt()}%$pctSuffix"
-            } else {
-                sellPct?.let { "SELL=${it.toInt()}%" }
+            val sellTokenAmount = when {
+                closeEntireHolding -> heldTokens
+                sellPct != null -> heldTokens * (sellPct / 100.0)
+                spotPrice > 0.0 -> (effectiveSellUsdc / spotPrice).coerceAtMost(heldTokens)
+                else -> 0.0
+            }.let { raw ->
+                if (isNativeSolTarget) (raw).coerceAtMost((heldTokens - 0.005).coerceAtLeast(0.0)) else raw
             }
-            when (val outcome = solanaManager.signAndSendOnChainOrderMemo(
-                sender = sender,
-                cluster = cluster,
-                customRpcUrl = customRpc,
-                authToken = wallet.authToken,
-                sideLabel = "SELL",
-                tokenSymbol = targetSymbol,
-                tokenMint = targetMint,
-                usdcAmount = effectiveSellUsdc,
-                spotPrice = spotPrice,
-                riskSummary = riskSummary
-            )) {
+
+            val outcome: WalletActionOutcome
+            val outUsdcFromQuote: Double?
+            if (cluster == SolanaCluster.MAINNET_BETA) {
+                val effectiveMint = if (isNativeSolTarget) SolanaDevnetManager.WRAPPED_SOL_MINT else targetMint
+                val effectiveDecimals = if (isNativeSolTarget) 9 else targetDecimals
+                val atomicIn = (sellTokenAmount * 10.0.pow(effectiveDecimals)).roundToLong().coerceAtLeast(1L).toString()
+                val quote = solanaManager.fetchJupiterSwapQuote(
+                    inputMint = effectiveMint,
+                    outputMint = SolanaCluster.MAINNET_BETA.usdcMint,
+                    amountAtomic = atomicIn,
+                    outputDecimals = 6,
+                    slippageBps = 100
+                )
+                val rawQuote = quote?.rawQuoteJson
+                if (rawQuote.isNullOrBlank()) {
+                    prefsStore.saveWalletState(wallet.copy(isBusy = false))
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner("No Jupiter $targetSymbol → USDC route available right now.")
+                    return@launch
+                }
+                outUsdcFromQuote = quote.outUiAmount
+                outcome = solanaManager.executeJupiterSwapViaMwa(
+                    sender = sender,
+                    cluster = cluster,
+                    customRpcUrl = customRpc,
+                    authToken = wallet.authToken,
+                    userPublicKeyBase58 = wallet.publicKeyBase58,
+                    quoteResponseJson = rawQuote
+                )
+            } else {
+                outUsdcFromQuote = null
+                val riskSummary = if (state.snapshot.riskConfig.enabled) {
+                    val pctSuffix = sellPct?.let { ":SELL=${it.toInt()}%" } ?: ""
+                    "SL=${state.snapshot.riskConfig.stopLossPct.toInt()}%:TP=${state.snapshot.riskConfig.takeProfitPct.toInt()}%$pctSuffix"
+                } else {
+                    sellPct?.let { "SELL=${it.toInt()}%" }
+                }
+                outcome = solanaManager.signAndSendOnChainOrderMemo(
+                    sender = sender,
+                    cluster = cluster,
+                    customRpcUrl = customRpc,
+                    authToken = wallet.authToken,
+                    sideLabel = "SELL",
+                    tokenSymbol = targetSymbol,
+                    tokenMint = targetMint,
+                    usdcAmount = effectiveSellUsdc,
+                    spotPrice = spotPrice,
+                    riskSummary = riskSummary
+                )
+            }
+
+            when (outcome) {
                 is WalletActionOutcome.TxConfirmed -> {
-                    val estTokens = if (spotPrice > 0) effectiveSellUsdc / spotPrice else 0.0
+                    val finalUsdc = outUsdcFromQuote ?: effectiveSellUsdc
                     val record = TradeRecord(
                         id = UUID.randomUUID().toString(),
                         side = TradeSide.SELL,
                         tokenSymbol = targetSymbol,
-                        usdcAmount = effectiveSellUsdc,
-                        tokenAmount = estTokens,
+                        usdcAmount = finalUsdc,
+                        tokenAmount = sellTokenAmount,
                         spotPriceUsdc = spotPrice,
                         fillPriceUsdc = spotPrice,
                         slippagePct = state.estimatedSlippagePct,
@@ -848,7 +1171,7 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                         tokenSymbol = targetSymbol,
                         side = TradeSide.SELL,
                         entryPrice = spotPrice,
-                        usdcAmount = effectiveSellUsdc,
+                        usdcAmount = finalUsdc,
                         riskConfig = state.snapshot.riskConfig,
                         txSignature = outcome.signature
                     )
@@ -860,14 +1183,14 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                     prefsStore.saveWalletState(
                         wallet.copy(
-                            cluster = SolanaCluster.DEVNET,
+                            cluster = cluster,
                             isBusy = false,
                             lastTxSignature = outcome.signature,
-                            statusMessage = "Devnet Sell Confirmed: ${outcome.signature.take(8)}…"
+                            statusMessage = "${cluster.label} Sell Confirmed: ${outcome.signature.take(8)}…"
                         )
                     )
                     soundCueManager.playCue(SoundCueType.SELL_CHIME)
-                    postBanner("Devnet SELL signed: ${outcome.signature.take(8)}…")
+                    postBanner("${cluster.label} SELL signed: ${outcome.signature.take(8)}…")
                     syncConnectedWalletPortfolio()
                 }
                 is WalletActionOutcome.NoWalletInstalled -> {
@@ -961,20 +1284,24 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun switchCluster(@Suppress("UNUSED_PARAMETER") cluster: SolanaCluster) {
+    fun switchCluster(cluster: SolanaCluster) {
         viewModelScope.launch {
-            val locked = SolanaCluster.DEVNET
             val snap = uiState.value.snapshot
-            prefsStore.saveAccountSnapshot(snap.copy(preferredCluster = locked))
-            val avail = solanaManager.inspectDeviceWalletAvailability(getApplication(), locked)
-            val updatedWallet = uiState.value.walletState.copy(
-                cluster = locked,
+            prefsStore.saveAccountSnapshot(snap.copy(preferredCluster = cluster))
+            val avail = solanaManager.inspectDeviceWalletAvailability(getApplication(), cluster)
+            val prevWallet = uiState.value.walletState
+            val clusterChanged = prevWallet.cluster != cluster
+            val updatedWallet = prevWallet.copy(
+                cluster = cluster,
+                authToken = if (clusterChanged) null else prevWallet.authToken,
                 walletAvailabilityLabel = avail,
-                statusMessage = "Locked to Solana Devnet"
+                statusMessage = "Active Network: Solana ${cluster.label}"
             )
             prefsStore.saveWalletState(updatedWallet)
+            crossClusterSolHintFlow.value = null
             soundCueManager.playCue(SoundCueType.DIAL_TICK)
-            postBanner("Locked on Solana Devnet")
+            postBanner("Switched to Solana ${cluster.label}")
+            refreshJupiterQuotePreview()
             if (updatedWallet.isConnected) {
                 syncConnectedWalletPortfolio()
             }
@@ -987,16 +1314,17 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         if (!wallet.isConnected || pubKey.isNullOrBlank()) return
 
         viewModelScope.launch {
+            val activeCluster = wallet.cluster
             val customRpc = uiState.value.snapshot.customRpcUrl
             val sync = solanaManager.fetchOnChainPortfolio(
                 publicKeyBase58 = pubKey,
-                cluster = SolanaCluster.DEVNET,
+                cluster = activeCluster,
                 customRpcUrl = customRpc,
                 knownTokens = tokensFlow.value,
                 tokenPriceFetcher = marketRepository::fetchLiveTokenPricesByMints
             )
             val latestWallet = uiState.value.walletState.copy(
-                cluster = SolanaCluster.DEVNET,
+                cluster = activeCluster,
                 isBusy = false,
                 devnetSolBalance = sync.solBalance,
                 usdcBalance = sync.usdcBalance,
@@ -1015,6 +1343,23 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                 walletConnected = true
             )
             PocketDexAlertWidgetProvider.refreshAllWidgets(getApplication())
+
+            // Detect SOL on the opposite cluster if active cluster has no SOL
+            if (sync.solBalance <= 0.0005 && sync.usdcBalance <= 0.01) {
+                val otherCluster = if (activeCluster == SolanaCluster.MAINNET_BETA) {
+                    SolanaCluster.DEVNET
+                } else {
+                    SolanaCluster.MAINNET_BETA
+                }
+                val otherSol = solanaManager.fetchSolBalanceForCluster(pubKey, otherCluster, customRpc)
+                if (otherSol != null && otherSol > 0.001) {
+                    crossClusterSolHintFlow.value = CrossClusterSolHint(otherCluster, otherSol)
+                } else {
+                    crossClusterSolHintFlow.value = null
+                }
+            } else {
+                crossClusterSolHintFlow.value = null
+            }
         }
     }
 
@@ -1022,6 +1367,7 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             val cluster = uiState.value.walletState.cluster
             val avail = solanaManager.inspectDeviceWalletAvailability(getApplication(), cluster)
+            crossClusterSolHintFlow.value = null
             prefsStore.saveWalletState(
                 WalletState(
                     cluster = cluster,
@@ -1285,6 +1631,10 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                 assetLabel = "USDC",
                 requiredAmountUsdc = sanitizedUsdc,
                 availableAmountUsdc = 0.0,
+                availableSolBalance = 0.0,
+                solPriceUsdc = state.solPriceUsdc,
+                activeCluster = wallet.cluster,
+                crossClusterSolHint = state.crossClusterSolHint,
                 isWalletConnected = false,
                 isBasket = true
             )
@@ -1303,6 +1653,10 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                 assetLabel = "USDC",
                 requiredAmountUsdc = sanitizedUsdc,
                 availableAmountUsdc = state.availableUsdc,
+                availableSolBalance = wallet.devnetSolBalance,
+                solPriceUsdc = state.solPriceUsdc,
+                activeCluster = wallet.cluster,
+                crossClusterSolHint = state.crossClusterSolHint,
                 isWalletConnected = true,
                 isBasket = true
             )
@@ -1321,15 +1675,48 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             prefsStore.saveWalletState(wallet.copy(isBusy = true))
-            when (val outcome = solanaManager.signAndSendCategoryBasketOrder(
-                sender = sender,
-                customRpcUrl = state.snapshot.customRpcUrl,
-                authToken = wallet.authToken,
-                categoryName = basket.categoryName,
-                totalUsdc = sanitizedUsdc,
-                legsSummary = legsSummary,
-                riskSummary = riskSummary
-            )) {
+            val cluster = wallet.cluster
+            val outcome: WalletActionOutcome
+            if (cluster == SolanaCluster.MAINNET_BETA) {
+                val legQuotes = basket.constituents.mapNotNull { leg ->
+                    val legUsdc = sanitizedUsdc * (leg.weightPct / 100.0)
+                    if (leg.mintAddress.isBlank() || legUsdc < 0.5) return@mapNotNull null
+                    val atomicUsdc = (legUsdc * 1_000_000.0).roundToLong().coerceAtLeast(1L).toString()
+                    solanaManager.fetchJupiterSwapQuote(
+                        inputMint = SolanaCluster.MAINNET_BETA.usdcMint,
+                        outputMint = leg.mintAddress,
+                        amountAtomic = atomicUsdc,
+                        outputDecimals = 6,
+                        slippageBps = 150
+                    )?.rawQuoteJson
+                }
+                if (legQuotes.isEmpty()) {
+                    prefsStore.saveWalletState(wallet.copy(isBusy = false))
+                    soundCueManager.playCue(SoundCueType.ALERT_BUZZ)
+                    postBanner("Unable to build Jupiter routes for ${basket.categoryName} Basket.")
+                    return@launch
+                }
+                outcome = solanaManager.executeMultiJupiterSwapsViaMwa(
+                    sender = sender,
+                    cluster = cluster,
+                    customRpcUrl = state.snapshot.customRpcUrl,
+                    authToken = wallet.authToken,
+                    userPublicKeyBase58 = wallet.publicKeyBase58,
+                    quoteResponseJsons = legQuotes
+                )
+            } else {
+                outcome = solanaManager.signAndSendCategoryBasketOrder(
+                    sender = sender,
+                    customRpcUrl = state.snapshot.customRpcUrl,
+                    authToken = wallet.authToken,
+                    categoryName = basket.categoryName,
+                    totalUsdc = sanitizedUsdc,
+                    legsSummary = legsSummary,
+                    riskSummary = riskSummary
+                )
+            }
+
+            when (outcome) {
                 is WalletActionOutcome.TxConfirmed -> {
                     val basketRecords = basket.constituents.map { leg ->
                         val legUsdc = sanitizedUsdc * (leg.weightPct / 100.0)
@@ -1354,14 +1741,14 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                     prefsStore.saveWalletState(
                         wallet.copy(
-                            cluster = SolanaCluster.DEVNET,
+                            cluster = cluster,
                             isBusy = false,
                             lastTxSignature = outcome.signature,
-                            statusMessage = "CategoryBasket ${basket.categoryName} Signed on Devnet"
+                            statusMessage = "CategoryBasket ${basket.categoryName} Signed on ${cluster.label}"
                         )
                     )
                     soundCueManager.playCue(SoundCueType.WIN_FANFARE)
-                    postBanner("${basket.categoryName} Basket Signed on Devnet (${outcome.signature.take(8)}…)")
+                    postBanner("${basket.categoryName} Basket Signed on ${cluster.label} (${outcome.signature.take(8)}…)")
                     syncConnectedWalletPortfolio()
                 }
                 is WalletActionOutcome.NoWalletInstalled -> {
@@ -1471,12 +1858,21 @@ class PocketDexViewModel(application: Application) : AndroidViewModel(applicatio
         val query: String
     )
 
+    private data class BannerDialogBundle(
+        val feedbackBanner: String?,
+        val insufficientBalanceDialog: InsufficientBalanceDialogState?,
+        val solToUsdcSwapState: SolToUsdcSwapState,
+        val crossClusterSolHint: CrossClusterSolHint?
+    )
+
     private data class LiveDataBundle(
         val quote: SwapQuotePreview?,
         val poolTrades: List<PoolTradeEntry>,
         val marketError: String?,
         val leaderboardPeriod: LeaderboardPeriod,
         val feedbackBanner: String?,
-        val insufficientBalanceDialog: InsufficientBalanceDialogState?
+        val insufficientBalanceDialog: InsufficientBalanceDialogState?,
+        val solToUsdcSwapState: SolToUsdcSwapState,
+        val crossClusterSolHint: CrossClusterSolHint?
     )
 }

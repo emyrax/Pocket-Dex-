@@ -75,6 +75,7 @@ fun WalletScreen(
     onRefreshBalance: () -> Unit,
     onRequestDevnetAirdrop: () -> Unit,
     onSaveEndpoints: (rpcUrl: String, proxyUrl: String) -> Unit,
+    onOpenConvertSolToUsdc: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -129,7 +130,7 @@ fun WalletScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Locked Solana Devnet Cluster Banner
+            // Solana Network Cluster Switcher (Mainnet-Beta / Devnet)
             item {
                 Column(
                     modifier = Modifier
@@ -151,39 +152,88 @@ fun WalletScreen(
                             color = TextPrimary
                         )
                         Text(
-                            text = "DEVNET LOCKED",
+                            text = wallet.cluster.label.uppercase(),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = DarkCanvas,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(SolanaTeal)
+                                .background(
+                                    if (wallet.cluster == SolanaCluster.MAINNET_BETA) SolanaTeal else SolanaGold
+                                )
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(SolanaCyan.copy(alpha = 0.14f))
-                            .border(1.dp, SolanaCyan, RoundedCornerShape(12.dp))
-                            .clickable { onSwitchCluster(SolanaCluster.DEVNET) }
-                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "Solana Devnet (Active Execution)",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = SolanaCyan,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "All MWA swaps, CategoryBasket orders, and milestone attestations execute on Solana Devnet with live CoinGecko market telemetry.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
+                        SolanaCluster.entries.forEach { targetCluster ->
+                            val selected = wallet.cluster == targetCluster
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (selected) SolanaCyan.copy(alpha = 0.16f) else DarkSurfaceElevated
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (selected) SolanaCyan else DarkCardBorder,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { onSwitchCluster(targetCluster) }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = targetCluster.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (selected) SolanaCyan else TextPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (targetCluster == SolanaCluster.MAINNET_BETA) {
+                                            "Real SOL & Jupiter"
+                                        } else {
+                                            "Faucet & Memo Test"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
                         }
                     }
+
+                    uiState.crossClusterSolHint?.let { hint ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(SolanaCyan.copy(alpha = 0.14f))
+                                .border(1.dp, SolanaCyan, RoundedCornerShape(10.dp))
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${String.format(java.util.Locale.US, "%.4f", hint.solBalance)} SOL found on ${hint.cluster.label}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = SolanaCyan,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = { onSwitchCluster(hint.cluster) },
+                                colors = ButtonDefaults.buttonColors(containerColor = SolanaCyan),
+                                modifier = Modifier.height(38.dp)
+                            ) {
+                                Text("Switch", color = DarkCanvas, fontWeight = FontWeight.Black)
+                            }
+                        }
+                    }
+
                     Text(
                         text = wallet.walletAvailabilityLabel,
                         style = MaterialTheme.typography.bodySmall,
@@ -291,6 +341,23 @@ fun WalletScreen(
                                 ) {
                                     Text("Explorer ↗", color = DarkCanvas)
                                 }
+                            }
+                        }
+
+                        if (wallet.canSignTransactions && wallet.devnetSolBalance >= 0.005) {
+                            Button(
+                                onClick = onOpenConvertSolToUsdc,
+                                colors = ButtonDefaults.buttonColors(containerColor = PositiveGreen),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("wallet_convert_sol_to_usdc_button")
+                            ) {
+                                Text(
+                                    text = "Convert SOL → USDC (Jupiter MWA)",
+                                    color = DarkCanvas,
+                                    fontWeight = FontWeight.Black
+                                )
                             }
                         }
 

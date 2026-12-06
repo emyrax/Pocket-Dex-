@@ -486,13 +486,13 @@ private fun WalletHardwareButton(
     val pressOffset by animateDpAsState(if (pressed) 2.dp else 0.dp, label = "wallet_press")
 
     val descriptionText = when {
-        walletState.isConnected && walletState.isReadOnly -> "Watch Mode • ${walletState.shortAddress}"
-        walletState.isConnected -> "Devnet Ready • ${walletState.shortAddress}"
-        else -> "Solana Devnet • Seed Vault / MWA"
+        walletState.isConnected && walletState.isReadOnly -> "Watch (${walletState.cluster.label}) • ${walletState.shortAddress}"
+        walletState.isConnected -> "${walletState.cluster.label} Ready • ${walletState.shortAddress}"
+        else -> "Solana ${walletState.cluster.label} • Seeker Seed Vault / MWA"
     }
     val ctaText = when {
         walletState.isBusy -> "CONNECTING…"
-        walletState.isConnected && walletState.isReadOnly -> "SWITCH WALLET"
+        walletState.isConnected && walletState.isReadOnly -> "CONNECT SEEKER / MWA"
         walletState.isConnected -> "MANAGE WALLET"
         else -> "CONNECT WALLET"
     }
