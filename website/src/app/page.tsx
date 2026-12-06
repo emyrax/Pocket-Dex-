@@ -21,7 +21,7 @@ export default function HomePage() {
       <Navbar />
 
       {/* =================================================================== */}
-      {/* 1. HERO SECTION (mirrors video 00:01–00:03)                         */}
+      {/* 1. HERO SECTION (Custom Arcade Hero Visual + Expanded Copy)         */}
       {/* =================================================================== */}
       <section className="radar-rings relative border-b border-slate-100 px-6 pt-10 pb-14 sm:px-10 sm:pt-14 lg:px-14">
         <div className="mx-auto max-w-5xl text-center">
@@ -40,93 +40,98 @@ export default function HomePage() {
               </span>
             </span>
           </h1>
+
+          {/* Hero Lead Copy & Value Proposition */}
+          <p className="mx-auto mt-5 max-w-2xl text-base font-medium leading-relaxed text-slate-600 sm:text-lg">
+            Your personal arcade for mastering the Solana long-tail token market—trade smarter, not harder. PocketDEX replaces 40 cramped browser tabs with tactile 3D joystick controls, 4×2 lockscreen volatility alerts, 1-tap CategoryBaskets, and instant Seeker Seed Vault signing.
+          </p>
+
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
+            <InstallAppButton
+              label="Install App Now"
+              source="hero"
+              variant="dark"
+            />
+            <Link
+              href="/pitch"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-ink transition hover:border-violet-300 hover:bg-violet-50/60"
+            >
+              <span>Investor Pitch</span>
+              <ArrowRight className="h-4 w-4 text-violet-600" />
+            </Link>
+          </div>
         </div>
 
-        {/* Hero Center Stage: Left 3D Icon + Center Phone + Right Mascot */}
-        <div className="relative mx-auto mt-10 grid max-w-5xl grid-cols-1 items-end gap-8 md:grid-cols-12">
-          {/* Left Floating 3D Badge & Tagline */}
-          <div className="flex flex-col items-center text-center md:col-span-4 md:items-start md:pb-8 md:text-left">
-            <div className="mb-10 hidden -rotate-6 rounded-[22px] border border-slate-200/80 bg-white/95 p-4 shadow-bento backdrop-blur md:inline-flex items-center gap-3">
-              <Joystick3DIcon className="h-12 w-12" />
-              <div>
-                <p className="font-mono text-[11px] font-bold uppercase text-violet-700">
-                  3D Joystick
+        {/* Hero Centerpiece Image + Left/Right Highlights */}
+        <div className="relative mx-auto mt-10 max-w-5xl">
+          <div className="relative overflow-hidden rounded-[28px] border-[4px] border-slate-950 bg-[#151828] shadow-[0_32px_80px_-18px_rgba(16,13,59,0.5)]">
+            <img
+              src="/images/hero-arcade.jpg"
+              alt="PocketDEX Gamified Handheld Trading Console Hero Showcase"
+              className="h-auto w-full object-cover"
+            />
+
+            {/* Floating Left 3D Joystick Badge */}
+            <div className="absolute top-4 left-4 hidden items-center gap-2.5 rounded-2xl border border-white/15 bg-slate-950/80 px-3.5 py-2 text-white backdrop-blur-md md:flex">
+              <Joystick3DIcon className="h-9 w-9" />
+              <div className="text-left">
+                <p className="font-mono text-[10px] font-bold uppercase text-amber-400">
+                  3D Tactile Control
                 </p>
-                <p className="text-xs font-semibold text-slate-600">
-                  15s – 1d Haptic Tilt
+                <p className="text-xs font-semibold text-slate-100">
+                  15s–1d Haptic Joystick
                 </p>
               </div>
             </div>
 
-            <p className="max-w-[230px] font-display text-lg font-bold leading-snug text-slate-700">
-              The ultimate zero-burnout trading hack is here.
-            </p>
-            <p className="mt-2 max-w-[240px] text-xs leading-relaxed text-slate-500">
-              No browser tabs, no blind slippage. Just one-handed arcade swaps, lockscreen breakout widgets, and 1-tap Seeker signing.
-            </p>
-          </div>
-
-          {/* Center Framed PocketDEX Android Console Mockup */}
-          <div className="relative mx-auto flex justify-center md:col-span-4">
-            <div className="relative w-[250px] sm:w-[272px] rounded-[36px] border-[6px] border-slate-950 bg-slate-950 p-1.5 shadow-[0_32px_70px_-15px_rgba(15,23,42,0.45)]">
-              <div className="mx-auto mb-1.5 h-1.5 w-16 rounded-full bg-slate-800" />
-              <div className="overflow-hidden rounded-[28px] bg-black">
-                <img
-                  src="/images/01_trading_deck.jpg"
-                  alt="PocketDEX Handheld Trading Deck on Android"
-                  className="h-auto w-full object-cover"
-                />
-              </div>
-              {/* Floating SL/TP Chip */}
-              <div className="absolute -right-7 top-16 hidden rounded-2xl border border-emerald-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur sm:block">
-                <p className="font-mono text-[10px] font-bold text-emerald-600">
-                  LIVE TELEMETRY
+            {/* Floating Right MWA Ready Badge */}
+            <div className="absolute top-4 right-4 hidden items-center gap-2 rounded-2xl border border-emerald-400/30 bg-slate-950/80 px-3.5 py-2 text-white backdrop-blur-md md:flex">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+              <div className="text-left">
+                <p className="font-mono text-[10px] font-bold uppercase text-emerald-300">
+                  Zero-Key Security
                 </p>
-                <p className="font-mono text-xs font-extrabold text-ink">
-                  SL -50% / TP +100%
+                <p className="text-xs font-semibold text-slate-100">
+                  Seeker MWA 2.1.1 + Jupiter v6
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Right Mascot Badge + Pitch + Install CTAs */}
-          <div className="flex flex-col items-center text-center md:col-span-4 md:items-start md:pb-8 md:text-left">
-            <div className="mb-8 hidden rotate-3 items-center gap-3 rounded-[22px] border border-amber-200/80 bg-amber-50/70 p-2.5 pr-4 shadow-bento md:inline-flex">
-              <img
-                src="/images/pocketdex_logo.png"
-                alt="PocketDEX Cyber-Lynx Mascot"
-                className="h-12 w-12 rounded-2xl object-cover shadow-sm"
-              />
-              <div>
-                <p className="font-display text-xs font-extrabold text-ink">
-                  Seeker MWA Ready
-                </p>
-                <p className="font-mono text-[10px] font-semibold text-amber-700">
-                  Devnet + Mainnet-Beta
-                </p>
-              </div>
+          {/* Bottom Hero Feature Strip under the Artwork */}
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 text-left">
+              <p className="font-mono text-[11px] font-bold uppercase text-violet-700">
+                01 • Sub-5s Execution
+              </p>
+              <p className="mt-1 font-display text-sm font-bold text-ink">
+                Arcade Console Ergonomics
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Edge-to-edge candlesticks, live SL -50% / TP +100% risk brackets, and custom PCM AudioTrack haptics.
+              </p>
             </div>
-
-            <p className="max-w-xs text-sm font-medium leading-relaxed text-slate-600">
-              Bye-bye 40-tab DEX burnout. Hello{" "}
-              <span className="font-semibold text-ink">gamified daily execution</span>,{" "}
-              <span className="font-semibold text-ink">bulk Sector Baskets</span>, and{" "}
-              <span className="font-semibold text-ink">4×2 lockscreen alerts</span>.
-            </p>
-
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:justify-start">
-              <InstallAppButton
-                label="Install App Now"
-                source="hero"
-                variant="dark"
-              />
-              <Link
-                href="/pitch"
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-ink transition hover:border-violet-300 hover:bg-violet-50/60"
-              >
-                <span>Investor Pitch</span>
-                <ArrowRight className="h-4 w-4 text-violet-600" />
-              </Link>
+            <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 text-left">
+              <p className="font-mono text-[11px] font-bold uppercase text-emerald-700">
+                02 • Zero Burnout Loop
+              </p>
+              <p className="mt-1 font-display text-sm font-bold text-ink">
+                4×2 Lockscreen Spike Widgets
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Sleep until CoinGecko detects 10%–40% momentum, then tap FAST TRADE (MWA) straight from lockscreen.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 text-left">
+              <p className="font-mono text-[11px] font-bold uppercase text-amber-700">
+                03 • 1-Tap Diversification
+              </p>
+              <p className="mt-1 font-display text-sm font-bold text-ink">
+                CategoryBasket Bulk Swaps
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Deploy into Memes, DePIN, Solana AI, or DeFi sector indexes in a single MWA wallet approval.
+              </p>
             </div>
           </div>
         </div>
