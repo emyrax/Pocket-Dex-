@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #100d3b;
+  }
+
+  body {
+    background-color: #100d3b;
+    color: #0a0b14;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.violet-pill-glow {
+  background: linear-gradient(135deg, #6d28d9 0%, #7c3aed 55%, #8b5cf6 100%);
+  box-shadow:
+    0 0 0 12px rgba(124, 58, 237, 0.14),
+    0 0 0 26px rgba(124, 58, 237, 0.08),
+    0 0 0 42px rgba(124, 58, 237, 0.03),
+    0 18px 36px -8px rgba(109, 40, 217, 0.45);
+}
+
+.radar-rings {
+  background-image:
+    radial-gradient(circle at 50% 52%, transparent 140px, rgba(148, 163, 184, 0.15) 141px, transparent 142px),
+    radial-gradient(circle at 50% 52%, transparent 250px, rgba(148, 163, 184, 0.13) 251px, transparent 252px),
+    radial-gradient(circle at 50% 52%, transparent 370px, rgba(148, 163, 184, 0.11) 371px, transparent 372px),
+    radial-gradient(circle at 50% 52%, transparent 500px, rgba(148, 163, 184, 0.08) 501px, transparent 502px);
+}
