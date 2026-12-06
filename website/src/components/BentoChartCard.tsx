@@ -13,7 +13,7 @@ export function BentoChartCard() {
       <div className="grid grid-cols-1 gap-6 md:grid-cols-12 items-start">
         {/* Left Copy */}
         <div className="md:col-span-5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 text-[11px] font-bold text-violet-700">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-yellow-400 px-3 py-1 text-[11px] font-bold text-black">
             <Sparkles className="h-3.5 w-3.5" />
             Portfolio &amp; Bulk Baskets
           </span>
@@ -33,7 +33,7 @@ export function BentoChartCard() {
               <span className="font-display text-sm font-bold text-ink">
                 {selected.name}
               </span>
-              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-700">
+              <span className="rounded-full bg-green-100 px-2.5 py-0.5 font-mono text-xs font-bold text-green-700">
                 {selected.change24h} (24h)
               </span>
             </div>
@@ -65,11 +65,11 @@ export function BentoChartCard() {
             <div className="mt-2.5 space-y-1.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">SPL USDC + SOL Ready</span>
-                <span className="font-mono font-bold text-emerald-600">$1,420</span>
+                <span className="font-mono font-bold text-green-600">$1,420</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Sector Basket Positions</span>
-                <span className="font-mono font-bold text-violet-700">$1,060</span>
+                <span className="font-mono font-bold text-amber-600">$1,060</span>
               </div>
             </div>
           </div>
@@ -99,7 +99,7 @@ export function BentoChartCard() {
                     </span>
                     <div
                       className={`w-full rounded-t-xl transition-all duration-300 ${
-                        isActive ? "ring-2 ring-offset-2 ring-violet-500" : "opacity-85 group-hover:opacity-100"
+                        isActive ? "ring-2 ring-offset-2 ring-yellow-500" : "opacity-85 group-hover:opacity-100"
                       }`}
                       style={{
                         height: `${basket.barHeightPct}%`,

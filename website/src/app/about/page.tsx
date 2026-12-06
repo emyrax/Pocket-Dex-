@@ -4,28 +4,32 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { InstallAppButton } from "@/components/InstallAppContext";
 import { COINGECKO_ENDPOINTS } from "@/data/pocketdexData";
-import { Logo3DIcon, Shield3DIcon } from "@/components/Icons3D";
+import { Shield3DIcon } from "@/components/Icons3D";
 
 export default function AboutPage() {
   return (
     <main className="overflow-hidden">
       <Navbar />
 
-      <section className="radar-rings border-b border-slate-100 px-6 pt-12 pb-14 sm:px-10 lg:px-14">
+      <section className="radar-rings border-b border-slate-100 px-6 pt-12 pb-14 sm:px-10 lg:px-12">
         <div className="mx-auto max-w-4xl">
           <div className="flex items-center gap-3">
-            <Logo3DIcon className="h-11 w-11" />
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+            <img
+              src="/images/pocketdex-logo.jpg"
+              alt="PocketDEX Logo"
+              className="h-12 w-12 rounded-full object-cover ring-2 ring-yellow-400 shadow-sm"
+            />
+            <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800">
               Built 100% Natively for Android &amp; Solana Seeker
             </span>
           </div>
           <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight text-ink sm:text-6xl leading-[1.06]">
             Data Transparency Meets{" "}
-            <span className="bg-gradient-to-r from-[#6D28D9] to-[#7C3AED] bg-clip-text text-transparent">
+            <span className="inline-block rounded-2xl bg-yellow-400 px-3 py-0.5 text-black">
               Zero-Key Security
             </span>
           </h1>
-          <p className="mt-5 text-base leading-relaxed text-slate-600 sm:text-lg">
+          <p className="mt-5 text-base leading-relaxed text-neutral-600 sm:text-lg">
             PocketDEX was engineered from day one as a native Jetpack Compose Material 3 hardware console—never a wrapped PWA, never storing API secrets inside the APK, and always keeping custody inside your device wallet.
           </p>
         </div>
@@ -34,7 +38,7 @@ export default function AboutPage() {
       {/* 8 CoinGecko & GeckoTerminal Endpoints */}
       <section className="border-b border-slate-100 px-6 py-16 sm:px-10 lg:px-14">
         <div className="mx-auto max-w-5xl">
-          <div className="flex items-center gap-2.5 text-violet-700">
+          <div className="flex items-center gap-2.5 text-green-600">
             <Database className="h-5 w-5" />
             <span className="font-mono text-xs font-bold uppercase tracking-wider">
               Powered by CoinGecko &amp; GeckoTerminal
@@ -44,19 +48,19 @@ export default function AboutPage() {
             8 Live Endpoints Driving Every Screen
           </h2>
 
-          <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200">
+          <div className="mt-6 overflow-x-auto rounded-2xl border border-neutral-200">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <thead className="bg-neutral-50 text-xs font-bold uppercase tracking-wider text-neutral-500">
                 <tr>
                   <th className="px-5 py-3.5">Endpoint</th>
                   <th className="px-5 py-3.5">Product Role</th>
                   <th className="px-5 py-3.5">UI Surface</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
+              <tbody className="divide-y divide-neutral-100 bg-white">
                 {COINGECKO_ENDPOINTS.map((ep) => (
                   <tr key={ep.endpoint}>
-                    <td className="px-5 py-3.5 font-mono text-xs font-bold text-violet-700">
+                    <td className="px-5 py-3.5 font-mono text-xs font-bold text-green-700">
                       {ep.endpoint}
                     </td>
                     <td className="px-5 py-3.5 text-slate-600">{ep.role}</td>
@@ -82,8 +86,8 @@ export default function AboutPage() {
             </p>
           </div>
 
-          <div className="rounded-[24px] border border-slate-200 bg-slate-50/75 p-7">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
+          <div className="rounded-[24px] border border-neutral-200 bg-neutral-50/75 p-7">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-yellow-400 text-black">
               <Smartphone className="h-6 w-6" />
             </div>
             <h3 className="mt-4 font-display text-2xl font-extrabold text-ink">
@@ -91,15 +95,15 @@ export default function AboutPage() {
             </h3>
             <ul className="mt-3 space-y-2 text-sm text-slate-600">
               <li className="flex items-center gap-2">
-                <Lock className="h-4 w-4 text-emerald-600" />
+                <Lock className="h-4 w-4 text-green-600" />
                 <span><strong className="text-ink">MWA 2.1.1 + SeekerConnect 0.2.0:</strong> Native Seed Vault authorization</span>
               </li>
               <li className="flex items-center gap-2">
-                <Lock className="h-4 w-4 text-emerald-600" />
+                <Lock className="h-4 w-4 text-green-600" />
                 <span><strong className="text-ink">Jupiter v6 Swap API:</strong> Single &amp; multi-leg CategoryBasket execution</span>
               </li>
               <li className="flex items-center gap-2">
-                <Lock className="h-4 w-4 text-emerald-600" />
+                <Lock className="h-4 w-4 text-green-600" />
                 <span><strong className="text-ink">Token-2022 + SPL Memo + SNS:</strong> SGT VIP, badges &amp; .sol Watch Mode</span>
               </li>
             </ul>

@@ -21,7 +21,7 @@ export function CategoryBasketSimulator() {
         <div className="flex items-center gap-3.5">
           <Basket3DIcon className="h-12 w-12 shrink-0" />
           <div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-bold text-violet-800">
+            <span className="inline-flex items-center gap-1 rounded-full bg-yellow-400 px-2.5 py-0.5 text-[11px] font-bold text-black">
               <Layers className="h-3 w-3" />
               Bulk Trading Simulator
             </span>
@@ -32,14 +32,14 @@ export function CategoryBasketSimulator() {
         </div>
 
         {/* Network Toggle */}
-        <div className="inline-flex rounded-full border border-slate-200 bg-white p-1">
+        <div className="inline-flex rounded-full border border-neutral-200 bg-white p-1">
           <button
             type="button"
             onClick={() => setNetworkMode("mainnet")}
             className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
               networkMode === "mainnet"
-                ? "bg-violet-600 text-white shadow-sm"
-                : "text-slate-600 hover:text-ink"
+                ? "bg-green-600 text-white shadow-sm"
+                : "text-neutral-600 hover:text-ink"
             }`}
           >
             Mainnet-Beta (Jupiter v6)
@@ -49,8 +49,8 @@ export function CategoryBasketSimulator() {
             onClick={() => setNetworkMode("devnet")}
             className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
               networkMode === "devnet"
-                ? "bg-amber-500 text-slate-950 shadow-sm"
-                : "text-slate-600 hover:text-ink"
+                ? "bg-yellow-400 text-black shadow-sm"
+                : "text-neutral-600 hover:text-ink"
             }`}
           >
             Devnet (SPL Memo)
@@ -76,7 +76,7 @@ export function CategoryBasketSimulator() {
                     className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                       active
                         ? "bg-ink text-white shadow-sm"
-                        : "border border-slate-200 bg-white text-slate-700 hover:border-violet-300"
+                        : "border border-neutral-200 bg-white text-neutral-700 hover:border-yellow-400"
                     }`}
                   >
                     {item.name} ({item.change24h})
@@ -87,7 +87,7 @@ export function CategoryBasketSimulator() {
           </div>
 
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">
               2. Choose Total USDC Stake
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
@@ -100,8 +100,8 @@ export function CategoryBasketSimulator() {
                     onClick={() => setUsdcAmount(amt)}
                     className={`rounded-xl px-4 py-2 font-mono text-xs font-bold transition ${
                       active
-                        ? "bg-violet-600 text-white shadow-sm"
-                        : "border border-slate-200 bg-white text-slate-700 hover:border-violet-300"
+                        ? "bg-yellow-400 text-black shadow-sm"
+                        : "border border-neutral-200 bg-white text-neutral-700 hover:border-yellow-400"
                     }`}
                   >
                     ${amt} USDC
@@ -111,12 +111,12 @@ export function CategoryBasketSimulator() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs leading-relaxed text-emerald-950">
+          <div className="rounded-2xl border border-green-200 bg-green-50/70 p-4 text-xs leading-relaxed text-green-950">
             <p className="font-bold flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 text-green-600" />
               Single MWA Prompt Execution
             </p>
-            <p className="mt-1.5 text-emerald-900/90">
+            <p className="mt-1.5 text-green-900/90">
               {networkMode === "mainnet"
                 ? `Batches ${basket.constituents.length} live Jupiter v6 swap transactions into MobileWalletAdapter.signAndSendTransactions() so you approve once in Seeker Seed Vault.`
                 : `Compiles all ${basket.constituents.length} sector weights into a single PocketDEX:BASKET:${basket.id} SPL Memo + ComputeBudget order verified on Solana Devnet Explorer.`}
@@ -133,7 +133,7 @@ export function CategoryBasketSimulator() {
               </h4>
               <p className="text-xs text-slate-500">{basket.subtitle}</p>
             </div>
-            <span className="rounded-full bg-emerald-100 px-3 py-1 font-mono text-xs font-bold text-emerald-800">
+            <span className="rounded-full bg-green-100 px-3 py-1 font-mono text-xs font-bold text-green-800">
               ${usdcAmount.toLocaleString()} Total
             </span>
           </div>
@@ -161,7 +161,7 @@ export function CategoryBasketSimulator() {
                       <span className="text-sm font-bold text-ink">
                         ${allocatedUsd}
                       </span>
-                      <span className="ml-2 text-xs font-semibold text-violet-700">
+                      <span className="ml-2 text-xs font-semibold text-amber-600">
                         ({token.weightPct}%)
                       </span>
                     </div>

@@ -25,11 +25,11 @@ export default function TestimonialsPage() {
         <div className="mx-auto max-w-3xl">
           <h1 className="font-display text-4xl font-extrabold tracking-tight text-ink sm:text-6xl leading-[1.06]">
             Loved by Mobile Traders &amp;{" "}
-            <span className="bg-gradient-to-r from-[#6D28D9] to-[#7C3AED] bg-clip-text text-transparent">
+            <span className="inline-block rounded-2xl bg-yellow-400 px-3 py-0.5 text-black">
               DeFi Newcomers
             </span>
           </h1>
-          <p className="mt-4 text-base text-slate-600">
+          <p className="mt-4 text-base text-neutral-600">
             See why Solana Seeker early adopters and first-time traders replace desktop browser tabs with PocketDEX.
           </p>
 
@@ -43,7 +43,7 @@ export default function TestimonialsPage() {
                 className={`rounded-full px-4 py-2 text-xs font-bold transition ${
                   filter === cat
                     ? "bg-ink text-white shadow-sm"
-                    : "border border-slate-200 bg-white text-slate-600 hover:border-violet-300"
+                    : "border border-neutral-200 bg-white text-neutral-600 hover:border-yellow-400"
                 }`}
               >
                 {cat}
@@ -53,19 +53,19 @@ export default function TestimonialsPage() {
         </div>
       </section>
 
-      <section className="px-6 py-14 sm:px-10 lg:px-14">
+      <section className="mx-auto max-w-7xl px-6 py-14 sm:px-10 lg:px-12">
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (
             <article
               key={item.id}
-              className="flex flex-col justify-between rounded-[24px] border border-slate-200 bg-slate-50/70 p-6 transition hover:border-violet-200 hover:bg-white hover:shadow-bento"
+              className="flex flex-col justify-between rounded-[24px] border border-neutral-200 bg-neutral-50/70 p-6 transition hover:border-yellow-400 hover:bg-white hover:shadow-bento"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200/70 text-slate-500">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-200/70 text-neutral-600">
                     <Quote className="h-4 w-4" />
                   </span>
-                  <span className="rounded-full bg-violet-100 px-3 py-1 font-mono text-[11px] font-bold text-violet-800">
+                  <span className="rounded-full bg-yellow-400 px-3 py-1 font-mono text-[11px] font-bold text-black">
                     {item.metricBadge}
                   </span>
                 </div>
@@ -91,7 +91,7 @@ export default function TestimonialsPage() {
         </div>
 
         <div className="mt-12 text-center">
-          <InstallAppButton label="Install App Now" source="testimonials" variant="violet" />
+          <InstallAppButton label="Install App Now" source="testimonials" variant="yellow" />
         </div>
       </section>
 

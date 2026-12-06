@@ -11,29 +11,29 @@
 
   html {
     scroll-behavior: smooth;
-    background-color: #100d3b;
+    background-color: #ffffff;
   }
 
   body {
-    background-color: #100d3b;
+    background-color: #ffffff;
     color: #0a0b14;
     -webkit-font-smoothing: antialiased;
   }
 }
 
-.violet-pill-glow {
-  background: linear-gradient(135deg, #6d28d9 0%, #7c3aed 55%, #8b5cf6 100%);
+.yellow-pill-glow {
+  background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
   box-shadow:
-    0 0 0 12px rgba(124, 58, 237, 0.14),
-    0 0 0 26px rgba(124, 58, 237, 0.08),
-    0 0 0 42px rgba(124, 58, 237, 0.03),
-    0 18px 36px -8px rgba(109, 40, 217, 0.45);
+    0 0 0 12px rgba(250, 204, 21, 0.2),
+    0 0 0 26px rgba(250, 204, 21, 0.1),
+    0 0 0 42px rgba(250, 204, 21, 0.04),
+    0 18px 36px -8px rgba(202, 138, 4, 0.4);
 }
 
 .radar-rings {
   background-image:
-    radial-gradient(circle at 50% 52%, transparent 140px, rgba(148, 163, 184, 0.15) 141px, transparent 142px),
-    radial-gradient(circle at 50% 52%, transparent 250px, rgba(148, 163, 184, 0.13) 251px, transparent 252px),
-    radial-gradient(circle at 50% 52%, transparent 370px, rgba(148, 163, 184, 0.11) 371px, transparent 372px),
-    radial-gradient(circle at 50% 52%, transparent 500px, rgba(148, 163, 184, 0.08) 501px, transparent 502px);
+    radial-gradient(circle at 50% 52%, transparent 140px, rgba(10, 11, 20, 0.06) 141px, transparent 142px),
+    radial-gradient(circle at 50% 52%, transparent 250px, rgba(10, 11, 20, 0.05) 251px, transparent 252px),
+    radial-gradient(circle at 50% 52%, transparent 370px, rgba(10, 11, 20, 0.04) 371px, transparent 372px),
+    radial-gradient(circle at 50% 52%, transparent 500px, rgba(10, 11, 20, 0.03) 501px, transparent 502px);
 }

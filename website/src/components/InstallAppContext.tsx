@@ -47,30 +47,30 @@ export function InstallAppProvider({ children }: { children: React.ReactNode }) 
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 w-[calc(100%-2.5rem)] max-w-md rounded-2xl border border-violet-300/40 bg-slate-950/95 p-4 text-white shadow-2xl backdrop-blur-xl"
+          className="fixed bottom-5 right-5 z-50 w-[calc(100%-2.5rem)] max-w-md rounded-2xl border border-yellow-400/50 bg-[#0A0B14]/95 p-4 text-white shadow-2xl backdrop-blur-xl"
         >
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 ring-1 ring-emerald-400/30">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-500/15 ring-1 ring-green-400/30">
               <Android3DIcon className="h-6 w-6" />
             </div>
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4 text-green-400" />
                   Downloading PocketDEX APK
                 </p>
                 <button
                   type="button"
                   onClick={() => setToastOpen(false)}
-                  className="rounded-lg p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                  className="rounded-lg p-1 text-neutral-400 transition hover:bg-white/10 hover:text-white"
                   aria-label="Close download notice"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                <span className="font-mono text-emerald-300">{APK_FILENAME}</span>{" "}
+              <p className="mt-1 text-xs leading-relaxed text-neutral-300">
+                <span className="font-mono text-yellow-400">{APK_FILENAME}</span>{" "}
                 ({APK_SIZE_LABEL}) started via {installSource}. Open the downloaded
                 notification on your Android or Solana Seeker device to install.
               </p>
@@ -79,7 +79,7 @@ export function InstallAppProvider({ children }: { children: React.ReactNode }) 
                 <a
                   href={APK_LOCAL_URL}
                   download={APK_FILENAME}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-yellow-400 px-3 py-1.5 text-xs font-bold text-black transition hover:bg-yellow-300"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Retry Download
@@ -105,7 +105,7 @@ export function InstallAppProvider({ children }: { children: React.ReactNode }) 
 interface InstallButtonProps {
   label?: string;
   source?: string;
-  variant?: "dark" | "violet" | "outline";
+  variant?: "dark" | "yellow" | "outline";
   className?: string;
 }
 
@@ -118,11 +118,11 @@ export function InstallAppButton({
   const { triggerInstall } = useInstallApp();
 
   const variantClasses = {
-    dark: "bg-[#0F1225] text-white hover:bg-[#1A1F3D] shadow-lg shadow-slate-900/20",
-    violet:
-      "bg-gradient-to-r from-[#6D28D9] to-[#7C3AED] text-white hover:from-[#5B21B6] hover:to-[#6D28D9] shadow-lg shadow-violet-600/30",
+    dark: "bg-[#0A0B14] text-white hover:bg-neutral-800 shadow-lg shadow-black/20",
+    yellow:
+      "bg-yellow-400 text-[#0A0B14] hover:bg-yellow-300 shadow-lg shadow-yellow-500/25 font-bold",
     outline:
-      "border border-slate-300 bg-white text-[#0A0B14] hover:border-violet-400 hover:bg-violet-50/40",
+      "border border-neutral-300 bg-white text-[#0A0B14] hover:border-yellow-400 hover:bg-yellow-50",
   }[variant];
 
   return (

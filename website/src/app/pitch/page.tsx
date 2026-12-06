@@ -20,17 +20,17 @@ export default function PitchPage() {
       {/* Investor Pitch Hero */}
       <section className="radar-rings border-b border-slate-100 px-6 pt-12 pb-14 sm:px-10 lg:px-14">
         <div className="mx-auto max-w-4xl">
-          <span className="inline-flex items-center gap-2 rounded-full bg-violet-100 px-3.5 py-1 text-xs font-bold text-violet-800">
+          <span className="inline-flex items-center gap-2 rounded-full bg-yellow-400 px-3.5 py-1 text-xs font-bold text-black">
             <TrendingUp className="h-3.5 w-3.5" />
             Investor Thesis &amp; Solana Mobile Hackathon Pitch
           </span>
           <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight text-ink sm:text-6xl leading-[1.06]">
             Curing Mobile DEX Burnout with a{" "}
-            <span className="bg-gradient-to-r from-[#6D28D9] to-[#7C3AED] bg-clip-text text-transparent">
+            <span className="inline-block rounded-2xl bg-yellow-400 px-3 py-0.5 text-black">
               Gamified Handheld Console
             </span>
           </h1>
-          <p className="mt-5 text-base leading-relaxed text-slate-600 sm:text-lg">
+          <p className="mt-5 text-base leading-relaxed text-neutral-600 sm:text-lg">
             Decentralized exchanges solved on-chain liquidity—but failed mobile ergonomics. PocketDEX removes browser DEX complexity by turning any Android or Solana Seeker phone into a dopamine-calibrated trading console engineered for fast execution, daily retention, and zero burnout.
           </p>
 
@@ -43,12 +43,12 @@ export default function PitchPage() {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm"
               >
-                <p className="font-display text-2xl font-black text-violet-700">
+                <p className="font-display text-2xl font-black text-green-600">
                   {stat.value}
                 </p>
-                <p className="mt-1 text-xs font-semibold text-slate-500">
+                <p className="mt-1 text-xs font-semibold text-neutral-500">
                   {stat.label}
                 </p>
               </div>
@@ -61,8 +61,8 @@ export default function PitchPage() {
       <section className="border-b border-slate-100 px-6 py-16 sm:px-10 lg:px-14">
         <div className="mx-auto max-w-5xl grid grid-cols-1 gap-6 md:grid-cols-2">
           {/* Problem Card */}
-          <div className="rounded-[24px] border border-rose-200/80 bg-rose-50/50 p-7">
-            <div className="flex items-center gap-2.5 text-rose-700">
+          <div className="rounded-[24px] border border-red-200 bg-red-50/60 p-7">
+            <div className="flex items-center gap-2.5 text-red-600">
               <ShieldAlert className="h-5 w-5" />
               <span className="font-mono text-xs font-bold uppercase tracking-wider">
                 The Problem
@@ -71,7 +71,7 @@ export default function PitchPage() {
             <h2 className="mt-3 font-display text-2xl font-extrabold text-ink">
               Why Traditional DEXs Burn Traders Out
             </h2>
-            <ul className="mt-4 space-y-3 text-sm leading-relaxed text-slate-700">
+            <ul className="mt-4 space-y-3 text-sm leading-relaxed text-neutral-700">
               <li>
                 <strong className="text-ink">Desktop UI Crammed on Glass:</strong> 40+ microscopic controls, Base58 mint strings, manual slippage math, and zero visual SL/TP guardrails intimidate beginners.
               </li>
@@ -85,8 +85,8 @@ export default function PitchPage() {
           </div>
 
           {/* Solution Card */}
-          <div className="rounded-[24px] border border-emerald-200/80 bg-emerald-50/50 p-7">
-            <div className="flex items-center gap-2.5 text-emerald-700">
+          <div className="rounded-[24px] border border-green-200 bg-green-50/60 p-7">
+            <div className="flex items-center gap-2.5 text-green-600">
               <Flame className="h-5 w-5" />
               <span className="font-mono text-xs font-bold uppercase tracking-wider">
                 The PocketDEX Moat
@@ -140,14 +140,14 @@ export default function PitchPage() {
                   <h3 className="font-display text-lg font-extrabold text-ink">
                     {lever.title}
                   </h3>
-                  <span className="rounded-full bg-violet-600 px-3 py-1 font-mono text-xs font-bold text-white">
+                  <span className="rounded-full bg-yellow-400 px-3 py-1 font-mono text-xs font-bold text-black">
                     {lever.metric}
                   </span>
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-slate-600">
                   {lever.mechanism}
                 </p>
-                <p className="mt-3 border-t border-slate-200/70 pt-3 text-xs font-semibold text-emerald-700">
+                <p className="mt-3 border-t border-neutral-200 pt-3 text-xs font-semibold text-green-700">
                   Moat: {lever.moat}
                 </p>
               </div>
@@ -205,22 +205,22 @@ export default function PitchPage() {
             ].map((badge) => (
               <div
                 key={badge}
-                className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-bold text-emerald-900"
+                className="flex items-center gap-2.5 rounded-2xl border border-green-200 bg-green-50/70 px-4 py-3 text-xs font-bold text-green-900"
               >
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" />
                 <span>{badge}</span>
               </div>
             ))}
           </div>
 
           <div className="mt-10 flex flex-wrap items-center gap-4">
-            <InstallAppButton label="Install App Now" source="pitch-bottom" variant="dark" />
+            <InstallAppButton label="Install App Now" source="pitch-bottom" variant="yellow" />
             <Link
               href="/contacts"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-6 py-3 text-sm font-semibold text-ink transition hover:border-violet-300"
+              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 px-6 py-3 text-sm font-semibold text-ink transition hover:border-black"
             >
               Contact Founders / Judges
-              <ArrowRight className="h-4 w-4 text-violet-600" />
+              <ArrowRight className="h-4 w-4 text-green-600" />
             </Link>
           </div>
         </div>

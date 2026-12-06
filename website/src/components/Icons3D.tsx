@@ -4,39 +4,6 @@ interface IconProps {
   className?: string;
 }
 
-/** 3D Volumetric Console Lightning Chip Emblem */
-export function Logo3DIcon({ className = "w-10 h-10" }: IconProps) {
-  return (
-    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="l3d_bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#9333EA" />
-          <stop offset="55%" stopColor="#6D28D9" />
-          <stop offset="100%" stopColor="#3B0764" />
-        </linearGradient>
-        <linearGradient id="l3d_bolt" x1="22" y1="14" x2="42" y2="52" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FEF08A" />
-          <stop offset="55%" stopColor="#F59E0B" />
-          <stop offset="100%" stopColor="#D97706" />
-        </linearGradient>
-        <filter id="l3d_shadow" x="-10%" y="-10%" width="125%" height="130%">
-          <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#1E1B4B" floodOpacity="0.45" />
-        </filter>
-      </defs>
-      <rect x="6" y="8" width="52" height="50" rx="16" fill="#2E1065" />
-      <rect x="6" y="4" width="52" height="50" rx="16" fill="url(#l3d_bg)" />
-      <rect x="7.5" y="5.5" width="49" height="47" rx="14.5" stroke="rgba(255,255,255,0.32)" strokeWidth="1.5" />
-      <ellipse cx="22" cy="14" rx="14" ry="5" fill="rgba(255,255,255,0.22)" />
-      <path
-        d="M36 14L21 33H32L28 48L43 28H32L36 14Z"
-        fill="url(#l3d_bolt)"
-        filter="url(#l3d_shadow)"
-      />
-      <path d="M36 14L21 33H25L35.2 19L36 14Z" fill="rgba(255,255,255,0.45)" />
-    </svg>
-  );
-}
-
 /** 3D Volumetric Arcade Joystick Icon */
 export function Joystick3DIcon({ className = "w-12 h-12" }: IconProps) {
   return (
@@ -120,24 +87,24 @@ export function Basket3DIcon({ className = "w-12 h-12" }: IconProps) {
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
       <defs>
         <linearGradient id="bk3d_top" x1="16" y1="10" x2="48" y2="28" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#C4B5FD" />
-          <stop offset="100%" stopColor="#8B5CF6" />
+          <stop offset="0%" stopColor="#FEF08A" />
+          <stop offset="100%" stopColor="#FACC15" />
         </linearGradient>
         <linearGradient id="bk3d_left" x1="14" y1="24" x2="32" y2="54" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#7C3AED" />
-          <stop offset="100%" stopColor="#4C1D95" />
+          <stop offset="0%" stopColor="#EAB308" />
+          <stop offset="100%" stopColor="#A16207" />
         </linearGradient>
         <linearGradient id="bk3d_right" x1="32" y1="24" x2="50" y2="54" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#5B21B6" />
-          <stop offset="100%" stopColor="#2E1065" />
+          <stop offset="0%" stopColor="#27272A" />
+          <stop offset="100%" stopColor="#09090B" />
         </linearGradient>
       </defs>
-      <path d="M32 11L50 21V43L32 53L14 43V21L32 11Z" fill="#1E1B4B" transform="translate(0 3)" />
+      <path d="M32 11L50 21V43L32 53L14 43V21L32 11Z" fill="#09090B" transform="translate(0 3)" />
       <path d="M32 9L50 19L32 29L14 19L32 9Z" fill="url(#bk3d_top)" />
       <path d="M14 19L32 29V51L14 41V19Z" fill="url(#bk3d_left)" />
       <path d="M50 19L32 29V51L50 41V19Z" fill="url(#bk3d_right)" />
-      <path d="M23 14L41 24" stroke="rgba(255,255,255,0.45)" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="48" cy="18" r="6" fill="#00D084" stroke="#FFFFFF" strokeWidth="2" />
+      <path d="M23 14L41 24" stroke="rgba(255,255,255,0.55)" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="48" cy="18" r="6" fill="#16A34A" stroke="#FFFFFF" strokeWidth="2" />
     </svg>
   );
 }

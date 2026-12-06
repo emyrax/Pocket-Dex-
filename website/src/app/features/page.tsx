@@ -9,7 +9,6 @@ import { APP_MODULES } from "@/data/pocketdexData";
 import {
   AlertBell3DIcon,
   Joystick3DIcon,
-  Logo3DIcon,
   Shield3DIcon,
   Trophy3DIcon,
 } from "@/components/Icons3D";
@@ -22,45 +21,45 @@ export default function FeaturesPage() {
       {/* Header */}
       <section className="radar-rings border-b border-slate-100 px-6 pt-12 pb-14 text-center sm:px-10 lg:px-14">
         <div className="mx-auto max-w-3xl">
-          <span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3.5 py-1 text-xs font-bold text-violet-800">
+          <span className="inline-flex items-center gap-2 rounded-full border border-yellow-400 bg-yellow-100 px-3.5 py-1 text-xs font-bold text-black">
             <Cpu className="h-3.5 w-3.5" />
             Complete Console Architecture
           </span>
           <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight text-ink sm:text-6xl leading-[1.06]">
             Every Tab Built for{" "}
-            <span className="violet-pill-glow inline-flex -rotate-1 items-center rounded-full px-5 py-1 text-white">
+            <span className="yellow-pill-glow inline-flex -rotate-1 items-center rounded-full px-5 py-1 text-black">
               Habit &amp; Speed
             </span>
           </h1>
-          <p className="mt-5 text-base leading-relaxed text-slate-600">
+          <p className="mt-5 text-base leading-relaxed text-neutral-600">
             Explore all 7 native Kotlin screens, Android Home &amp; Lockscreen Volatility Widgets, and 1-tap CategoryBasket bulk trading—purpose-built to replace cramped 40-tab browser DEXs.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <InstallAppButton label="Install App Now" source="features-hero" variant="dark" />
+            <InstallAppButton label="Install App Now" source="features-hero" variant="yellow" />
             <Link
               href="/pitch"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-ink transition hover:border-violet-300"
+              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-5 py-3 text-sm font-semibold text-ink transition hover:border-black"
             >
               Read Investor Pitch
-              <ArrowRight className="h-4 w-4 text-violet-600" />
+              <ArrowRight className="h-4 w-4 text-green-600" />
             </Link>
           </div>
         </div>
       </section>
 
       {/* Interactive Bulk Trading Simulator */}
-      <section className="border-b border-slate-100 px-6 py-14 sm:px-10 lg:px-14">
+      <section className="mx-auto max-w-7xl border-b border-slate-100 px-6 py-14 sm:px-10 lg:px-12">
         <CategoryBasketSimulator />
       </section>
 
-      {/* Android Widgets & Lockscreen Deep Dive */}
-      <section className="border-b border-slate-100 px-6 py-16 sm:px-10 lg:px-14">
+      {/* Live 4-Screen Android Console & Widgets Deep Dive */}
+      <section className="mx-auto max-w-7xl border-b border-slate-100 px-6 py-16 sm:px-10 lg:px-12">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-5">
             <div className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
               <Bell className="h-3.5 w-3.5" />
-              Native Android AppWidgetProvider + Keyguard Alerts
+              Native App Screens + Lockscreen Spike Alerts
             </div>
             <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-[1.12]">
               No more screen-staring burnout.
@@ -99,45 +98,53 @@ export default function FeaturesPage() {
             </div>
           </div>
 
-          {/* Two Real Widget Screenshots Side-by-Side */}
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:col-span-6">
-            <div className="rounded-[24px] border border-slate-200 bg-slate-50 p-4 text-center">
-              <div className="overflow-hidden rounded-[20px] border-4 border-slate-950 bg-black shadow-lg">
-                <img
-                  src="/images/02_lockscreen_alert_widget_pin.jpg"
-                  alt="In-app 1-tap widget pinning dialog"
-                  className="h-auto w-full object-cover"
-                />
+          {/* Four Real App Screenshots Grid */}
+          <div className="grid grid-cols-2 gap-4 lg:col-span-7">
+            {[
+              {
+                src: "/images/screen_trading_deck.jpg",
+                title: "Trading Deck (Mainnet 15s)",
+                sub: "BLEP/USDC +527.40%, SL/TP & 3D joystick",
+              },
+              {
+                src: "/images/screen_markets.jpg",
+                title: "Markets & 3D Liquidity",
+                sub: "CoinGecko pairs + HIGH/MED/LOW gauges",
+              },
+              {
+                src: "/images/screen_portfolio.jpg",
+                title: "On-Chain Portfolio",
+                sub: "SPL USDC, Equity, SGT/SKR & history",
+              },
+              {
+                src: "/images/screen_ranks.jpg",
+                title: "On-Chain Tape & Badges",
+                sub: "Live DEX volume ranks & Memo quests",
+              },
+            ].map((shot) => (
+              <div
+                key={shot.src}
+                className="rounded-[22px] border border-slate-200 bg-slate-50 p-3.5 text-center"
+              >
+                <div className="overflow-hidden rounded-[18px] border-[3px] border-slate-950 bg-black shadow-lg">
+                  <img
+                    src={shot.src}
+                    alt={shot.title}
+                    className="h-auto w-full object-cover"
+                  />
+                </div>
+                <p className="mt-2.5 font-display text-xs font-bold text-ink sm:text-sm">
+                  {shot.title}
+                </p>
+                <p className="text-[11px] text-slate-500">{shot.sub}</p>
               </div>
-              <p className="mt-3 font-display text-sm font-bold text-ink">
-                1-Tap Widget Pinning
-              </p>
-              <p className="text-xs text-slate-500">
-                Configurable 10%–40% thresholds &amp; auto-MWA toggle
-              </p>
-            </div>
-
-            <div className="rounded-[24px] border border-slate-200 bg-slate-50 p-4 text-center">
-              <div className="overflow-hidden rounded-[20px] border-4 border-slate-950 bg-black shadow-lg">
-                <img
-                  src="/images/03_homescreen_widget.jpg"
-                  alt="Live 4x2 PocketDEX home screen volatility widget"
-                  className="h-auto w-full object-cover"
-                />
-              </div>
-              <p className="mt-3 font-display text-sm font-bold text-ink">
-                Live 4×2 Mover Widget
-              </p>
-              <p className="text-xs text-slate-500">
-                FEPE/USDC +742.06% with instant FAST TRADE (MWA)
-              </p>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
       {/* Complete 7-Screen App Tour */}
-      <section className="px-6 py-16 sm:px-10 lg:px-14">
+      <section className="mx-auto max-w-7xl px-6 py-16 sm:px-10 lg:px-12">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <h2 className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
@@ -159,14 +166,14 @@ export default function FeaturesPage() {
           {APP_MODULES.map((mod, i) => (
             <article
               key={mod.id}
-              className="flex flex-col justify-between rounded-[24px] border border-slate-200/90 bg-slate-50/60 p-6 transition hover:border-violet-200 hover:bg-white hover:shadow-bento"
+              className="flex flex-col justify-between rounded-[24px] border border-neutral-200 bg-neutral-50/70 p-6 transition hover:border-yellow-400 hover:bg-white hover:shadow-bento"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-ink px-3 py-1 font-mono text-[11px] font-bold text-white">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-ink px-3 py-1 font-mono text-[11px] font-bold text-yellow-400">
                     0{i + 1} • {mod.tabName}
                   </span>
-                  <span className="font-mono text-[11px] font-semibold text-violet-700">
+                  <span className="font-mono text-[11px] font-semibold text-green-700">
                     {mod.codeName}
                   </span>
                 </div>
@@ -175,25 +182,25 @@ export default function FeaturesPage() {
                   {mod.tagline}
                 </h3>
 
-                <div className="mt-3 space-y-2.5 text-sm leading-relaxed text-slate-600">
+                <div className="mt-3 space-y-2.5 text-sm leading-relaxed text-neutral-600">
                   <p>
                     <span className="font-bold text-ink">What it does: </span>
                     {mod.whatItDoes}
                   </p>
                   <p>
-                    <span className="font-bold text-violet-700">Why it exists: </span>
+                    <span className="font-bold text-red-600">Why it exists: </span>
                     {mod.whyItExists}
                   </p>
                 </div>
               </div>
 
-              <ul className="mt-5 space-y-1.5 border-t border-slate-200/70 pt-4">
+              <ul className="mt-5 space-y-1.5 border-t border-neutral-200 pt-4">
                 {mod.highlights.map((hl) => (
                   <li
                     key={hl}
-                    className="flex items-center gap-2 text-xs font-semibold text-slate-700"
+                    className="flex items-center gap-2 text-xs font-semibold text-neutral-700"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-green-600" />
                     <span>{hl}</span>
                   </li>
                 ))}
@@ -202,14 +209,18 @@ export default function FeaturesPage() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-5 rounded-[28px] bg-[#100D3B] p-8 text-white sm:flex-row">
+        <div className="mt-12 flex flex-col items-center justify-between gap-5 rounded-[28px] bg-[#0A0B14] p-8 text-white sm:flex-row">
           <div className="flex items-center gap-4">
-            <Logo3DIcon className="h-12 w-12 shrink-0" />
+            <img
+              src="/images/pocketdex-logo.jpg"
+              alt="PocketDEX Logo"
+              className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-yellow-400"
+            />
             <div>
               <h3 className="font-display text-xl font-extrabold">
                 Test PocketDEX on Your Android or Seeker Now
               </h3>
-              <p className="mt-1 text-xs text-slate-300 sm:text-sm">
+              <p className="mt-1 text-xs text-neutral-300 sm:text-sm">
                 Supports Devnet (1 SOL Airdrop + SPL Memo) and Mainnet-Beta (Jupiter v6 + SOL → USDC).
               </p>
             </div>
@@ -217,7 +228,7 @@ export default function FeaturesPage() {
           <InstallAppButton
             label="Install App Now"
             source="features-bottom"
-            variant="violet"
+            variant="yellow"
             className="shrink-0"
           />
         </div>

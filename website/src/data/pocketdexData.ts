@@ -71,7 +71,7 @@ export const APP_MODULES: AppModuleItem[] = [
       "Quest Guard shortfall protection + 1-tap SOL → USDC",
       "Chart-anchored Risk Brackets (SL -50% / TP +100%)",
     ],
-    screenshot: "/images/01_trading_deck.jpg",
+    screenshot: "/images/screen_trading_deck.jpg",
   },
   {
     id: "markets",
@@ -147,7 +147,7 @@ export const APP_MODULES: AppModuleItem[] = [
       "Configurable 10%, 15%, 25%, and 40% spike rules",
       "Auto-launches Seeker Seed Vault on widget tap",
     ],
-    screenshot: "/images/03_homescreen_widget.jpg",
+    screenshot: "/images/screen_markets.jpg",
   },
   {
     id: "wallet",
@@ -171,7 +171,7 @@ export const CATEGORY_BASKETS: CategoryBasketPreset[] = [
     id: "memes",
     name: "Solana Memes",
     subtitle: "High-velocity culture & community liquidity",
-    color: "#7C3AED",
+    color: "#EAB308",
     barHeightPct: 86,
     change24h: "+18.4%",
     constituents: [
@@ -185,7 +185,7 @@ export const CATEGORY_BASKETS: CategoryBasketPreset[] = [
     id: "ai",
     name: "Solana AI",
     subtitle: "Decentralized inference & agent tokens",
-    color: "#6366F1",
+    color: "#0A0B14",
     barHeightPct: 78,
     change24h: "+14.2%",
     constituents: [
@@ -199,7 +199,7 @@ export const CATEGORY_BASKETS: CategoryBasketPreset[] = [
     id: "depin",
     name: "Solana DePIN",
     subtitle: "Physical wireless, mapping & compute",
-    color: "#00D084",
+    color: "#16A34A",
     barHeightPct: 68,
     change24h: "+9.7%",
     constituents: [
@@ -213,7 +213,7 @@ export const CATEGORY_BASKETS: CategoryBasketPreset[] = [
     id: "defi",
     name: "Solana DeFi",
     subtitle: "Core DEX, aggregator & perpetual rails",
-    color: "#F59E0B",
+    color: "#DC2626",
     barHeightPct: 62,
     change24h: "+7.5%",
     constituents: [
@@ -227,7 +227,7 @@ export const CATEGORY_BASKETS: CategoryBasketPreset[] = [
     id: "lst",
     name: "Liquid Staking",
     subtitle: "Yield-bearing SOL validator baskets",
-    color: "#0EA5E9",
+    color: "#15803D",
     barHeightPct: 54,
     change24h: "+5.1%",
     constituents: [
@@ -326,7 +326,7 @@ export const TESTIMONIALS: TestimonialItem[] = [
       "The 4×2 lockscreen widget caught a +38% Solana AI breakout while I was grabbing coffee. One tap popped Seeker Seed Vault and filled my order before desktop DEX tabs even loaded.",
     metricBadge: "3.8s Lockscreen → Fill",
     initials: "MV",
-    accentBg: "#7C3AED",
+    accentBg: "#0A0B14",
   },
   {
     id: "t2",
@@ -337,7 +337,7 @@ export const TESTIMONIALS: TestimonialItem[] = [
       "Replacing 40 tiny browser buttons with a 3D timeframe joystick and bold SL -50% / TP +100% bracket lines completely killed my late-night chart fatigue.",
     metricBadge: "Zero Tab Overload",
     initials: "ER",
-    accentBg: "#00D084",
+    accentBg: "#16A34A",
   },
   {
     id: "t3",
@@ -348,7 +348,7 @@ export const TESTIMONIALS: TestimonialItem[] = [
       "Normal DEXs scared me off with Base58 mints and weird slippage math. PocketDEX let me buy a weighted Solana DePIN basket in one button press and blocked an oversized order automatically.",
     metricBadge: "1-Tap Sector Basket",
     initials: "DT",
-    accentBg: "#F59E0B",
+    accentBg: "#CA8A04",
   },
   {
     id: "t4",
@@ -359,7 +359,7 @@ export const TESTIMONIALS: TestimonialItem[] = [
       "Zero Bubblewrap webviews, real PCM AudioTrack waveforms synced to haptics, and zero CoinGecko API keys bundled in the APK. This is how native mobile Web3 should feel.",
     metricBadge: "100% Native Kotlin",
     initials: "KM",
-    accentBg: "#4F46E5",
+    accentBg: "#DC2626",
   },
   {
     id: "t5",
@@ -370,7 +370,7 @@ export const TESTIMONIALS: TestimonialItem[] = [
       "Having only SOL in my mobile wallet used to stall my trades. The built-in SOL → USDC converter and Quest Guard shortfall modal turned dead ends into instant 1-tap fixes.",
     metricBadge: "1-Tap SOL → USDC",
     initials: "SL",
-    accentBg: "#EC4899",
+    accentBg: "#15803D",
   },
   {
     id: "t6",
@@ -381,6 +381,6 @@ export const TESTIMONIALS: TestimonialItem[] = [
       "Seeing real GeckoTerminal pool volume ranks alongside claimable SPL Memo milestone badges turns everyday spot trades into an actual handheld game loop.",
     metricBadge: "On-Chain Memo Badges",
     initials: "NC",
-    accentBg: "#0EA5E9",
+    accentBg: "#0A0B14",
   },
 ];
